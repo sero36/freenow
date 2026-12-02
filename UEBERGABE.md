@@ -35,7 +35,7 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   M801 ab 12/2026 → B-SO 3336, M803 ab 12/2026 → B-SU 3336. Feste Zuordnungen gehen vor Gelerntem.
   **Der Nutzer pflegt die Transponder selbst:** Fahrzeuge → ganz unten „📡 Apcoa-Transponder“ (Datensatz `set_transponder`,
   beim ersten Öffnen aus `TP_FEST_DEF`/`TP_FEST_AB_DEF` angelegt). Neue Zuordnungen dort eintragen lassen, nicht im Code.
-- **Aus der Flotte** (`AUS_FLOTTE`): B-MP 5547E ab 12/2026 (Status „Nicht mehr in Flotte“, ab 01.12. aus der Fahrzeugauswahl; November unverändert).
+- **Aus der Flotte** (`AUS_FLOTTE`): B-MP 5547E und B-SU 3600 ab 12/2026 (Status „Nicht mehr in Flotte“, ab 01.12. aus der Fahrzeugauswahl; November unverändert).
   `TP_INKLUSION`: B-SU 3600/3632 bis 11/2026, ab 12/2026 B-SU 3336 und B-SO 3336. B-SU 4200 hat keine Ladeberechtigung.
   Erkennung des Apcoa-PDF am Inhalt, nicht am Dateinamen.
 - **P-Gebühr erst ab 12/2026** (`P_AB_REGEL`): B-SO 3336, B-SU 3336, B-SU 4200, B-SU 4205, B-BV 2727 – in Unternehmerkasse und Gewinn.
@@ -62,6 +62,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   und eigene Regel (Personalakte `fkRegeln[firmaId]`, Hauptfirma `fkRegel`). Lohn, Belege, myPOS, Strafen, Apcoa nur bei der Hauptfirma.
 - **Kosten & Gewinn:** zeigt nur Autos, die im Zeitraum ausgewählt waren (`fzZeit.im`) oder Umsatz hatten – nicht mehr alle aus dem Kostenmodell.
   Fahrername steht in der Fahrerkasse im festen Ergebnis-Balken rechts (bei zwei Firmen mit Firmenname).
+- **Taxifunk zeitabhängig:** Häkchen unter „Kosten einstellen“ speichert `funkVerlauf [{an, ab}]` – gilt ab dem Monat, frühere Monate
+  bleiben (Kosten & Gewinn, Unternehmerkasse, Rest in der Fahrerkasse).
+- **Mitarbeiter:** Firmenfeld oben bietet in der Mitarbeiterliste „Alle Firmen“ (Standard); eine gewählte Firma zeigt nur deren Mitarbeiter.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
