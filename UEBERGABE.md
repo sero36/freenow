@@ -52,6 +52,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Regel je Kassenschnitt:** Modell-Auswahl in der Fahrerkasse gilt nur für diesen Monat (`f.regelMonat`), Personalakte bleibt;
   Schlüssel von Hand = festes Modell (z. B. 45 → Altvertrag 45) stellt das Modell ein. „📌 dauerhaft für ihn“ speichert in der Personalakte.
   Unter jeder App-Zeile steht eine Erklärung für den Fahrer (`fkErklaerung`).
+- **Bolt HDP Drive Plus (intern API):** `apps-script/bolt_intern_import.gs` schreibt Blatt „Bolt Intern“ in „automatik“
+  (Script-Eigenschaft `HDP_INTERN_API_KEY`, Funktion `flottenBoltInternEinrichten`). App liest es zusätzlich zu „Bolt API“, Doppelte
+  (gleicher Fahrer, Auto, Minute ±1) zählen einmal. Schnittstelle liefert keine Provision.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
