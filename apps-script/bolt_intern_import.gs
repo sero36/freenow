@@ -78,7 +78,7 @@ function fbiLaden_(von, bis) {
       alle = alle.concat(fbiFahrten_(a, b));
     }
     var n = fbiSchreiben_(sheetId, alle);
-    status.details = alle.length + ' Fahrten geladen, ' + n.neu + ' neu, ' + n.aktualisiert + ' aktualisiert (' + fbiDatum_(von) + '–' + fbiDatum_(bis) + ')';
+    status.details = alle.length + ' Fahrten geladen, ' + n.neu + ' neu, ' + n.aktualisiert + ' aktualisiert' + (n.entfernt ? ', ' + n.entfernt + ' abgelehnte Aufträge entfernt' : '') + ' (' + fbiDatum_(von) + '–' + fbiDatum_(bis) + ')';
   } catch (e) {
     status.ergebnis = 'FEHLER';
     status.details = String(e && e.message || e).slice(0, 400);
@@ -167,20 +167,25 @@ function fbiSchreiben_(sheetId, fahrten) {
   if (sh.getLastRow() === 0) { sh.appendRow(FBI_KOPF); sh.setFrozenRows(1); }
   var kopf = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
   if (kopf.join('|') !== FBI_KOPF.join('|')) sh.getRange(1, 1, 1, FBI_KOPF.length).setValues([FBI_KOPF]);
-  var n = sh.getLastRow() - 1, vorhanden = {};
-  if (n > 0) sh.getRange(2, 1, n, 1).getValues().forEach(function (r, i) { if (r[0]) vorhanden[String(r[0])] = i + 2; });
+  // Alles in einem Rutsch: vorhandene Zeilen lesen, neue/aktualisierte einsortieren, unechte Aufträge entfernen, zurückschreiben
+  var n = sh.getLastRow() - 1, zeilen = [], index = {};
+  if (n > 0) sh.getRange(2, 1, n, FBI_KOPF.length).getValues().forEach(function (r) { if (r[0] && index[String(r[0])] === undefined) { index[String(r[0])] = zeilen.length; zeilen.push(r); } });
   var jetzt = Utilities.formatDate(new Date(), 'Europe/Berlin', 'dd.MM.yyyy HH:mm');
-  var neu = [], aktualisiert = 0, gesehen = {};
+  var neu = 0, aktualisiert = 0, gesehen = {};
   fahrten.forEach(function (f) {
     var z = fbiZeile_(f, jetzt), ref = z[0];
     if (gesehen[ref]) return; gesehen[ref] = true;
-    if (vorhanden[ref]) { sh.getRange(vorhanden[ref], 1, 1, z.length).setValues([z]); aktualisiert++; }
-    else neu.push(z);
+    if (index[ref] !== undefined) { zeilen[index[ref]] = z; aktualisiert++; } else { index[ref] = zeilen.length; zeilen.push(z); neu++; }
   });
-  if (neu.length) sh.getRange(sh.getLastRow() + 1, 1, neu.length, FBI_KOPF.length).setValues(neu);
+  // Abgelehnte/verpasste Aufträge ohne Betrag (auch aus früheren Läufen) entfernen
+  var vorher = zeilen.length;
+  zeilen = zeilen.filter(function (r) { return /finish|complete|done|abgeschlossen/i.test(String(r[4] || '')) || Number(r[12]) > 0 || Number(r[13]) > 0; });
+  var entfernt = vorher - zeilen.length;
+  if (n > 0) sh.getRange(2, 1, n, Math.max(FBI_KOPF.length, sh.getLastColumn())).clearContent();
+  if (zeilen.length) sh.getRange(2, 1, zeilen.length, FBI_KOPF.length).setValues(zeilen);
   // Beträge als Zahl formatieren – verhindert, dass Sheets sie in Datumsangaben verwandelt
-  if (sh.getLastRow() > 1) sh.getRange(2, 13, sh.getLastRow() - 1, 3).setNumberFormat('0.00');
-  return {neu: neu.length, aktualisiert: aktualisiert};
+  if (zeilen.length) sh.getRange(2, 13, zeilen.length, 3).setNumberFormat('0.00');
+  return {neu: neu, aktualisiert: aktualisiert, entfernt: entfernt};
 }
 
 function fbiStatus_(sheetId, s) {
