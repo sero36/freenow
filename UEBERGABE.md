@@ -41,9 +41,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **P-Gebühr erst ab 12/2026** (`P_AB_REGEL`): B-SO 3336, B-SU 3336, B-SU 4200, B-SU 4205, B-BV 2727 – in Unternehmerkasse und Gewinn.
 - **Fahrzeugauswahl zeitabhängig** (`set_fahrzeuge.verlauf`): An-/Abwählen gilt ab jetzt, Vergangenheit bleibt.
   Nicht angewählte Autos in der Unternehmerkasse ausblenden.
-- **Fahrzeug-Icons:** blau-violetter Verlauf, weiße Strich-Skizze des Modells, Herstellerzeichen unten links. Die Skizze zeichnet die KI
-  einmal je Modell (`fzs_<marke>-<modell>`, Hintergrundjob, bereinigt mit `svgSauber`, angezeigt nur als <img>); neue Modelle automatisch,
-  „🎨 Skizze neu zeichnen“ im geöffneten Fahrzeug.
+- **Fahrzeug-Icons:** Vorlage des GF = IONIQ 5 (1:1 aus seinem Bild ausgeschnitten, `FZ_REF_IONIQ`). Alle anderen Modelle zeichnet die KI
+  (`modelTier:"complex"`, Vorlage-Bild wird mitgeschickt) genau in diesem Stil, einmal je Modell (`fzs_<marke>-<modell>`, `stil:2`, bereinigt mit
+  `svgSauber`, nur als <img>). Herstellerzeichen unten links. „🎨 Skizze neu zeichnen“ im geöffneten Fahrzeug.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
