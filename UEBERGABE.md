@@ -32,7 +32,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   Fahrer je Einfahrt = laufende Schicht; sonst nächster Check-in innerhalb 4 h oder Schicht ≤ 20 min vorher beendet; sonst niemand (nicht raten).
   Nur Elektro- und Inklusionsautos haben Transponder. Feste Zuordnungen `TP_FEST`: M791→B-MP 5570E, M793→B-MP 5530E,
   M790→B-MP 5532E, M789→B-AT 363, M715→B-MP 5502E, M792→B-MP 5513E; `TP_FEST_AB`: M571 ab 12/2026 → B-SU 3336,
-  M801 ab 12/2026 → B-SO 3336. Feste Zuordnungen gehen vor Gelerntem.
+  M801 ab 12/2026 → B-SO 3336, M803 ab 12/2026 → B-SU 3336. Feste Zuordnungen gehen vor Gelerntem.
+- **Aus der Flotte** (`AUS_FLOTTE`): B-MP 5547E ab 12/2026 (Status „Nicht mehr in Flotte“, ab 01.12. aus der Fahrzeugauswahl; November unverändert).
   `TP_INKLUSION`: B-SU 3600/3632 bis 11/2026, ab 12/2026 B-SU 3336 und B-SO 3336. B-SU 4200 hat keine Ladeberechtigung.
   Erkennung des Apcoa-PDF am Inhalt, nicht am Dateinamen.
 - **P-Gebühr erst ab 12/2026** (`P_AB_REGEL`): B-SO 3336, B-SU 3336, B-SU 4200, B-SU 4205, B-BV 2727 – in Unternehmerkasse und Gewinn.
