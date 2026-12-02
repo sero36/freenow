@@ -60,6 +60,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Fahrerkasse je Firma:** Fährt jemand im Zeitraum für mehrere Firmen (Firma je Schicht = Firma des Autos), erscheint oben ein
   Umschalter; je Firma eigene Schichten/App-Zahlungen (nach Spalte Firma), eigener Speicherplatz (`fk_…_<firmaId>`, Hauptfirma ohne Zusatz)
   und eigene Regel (Personalakte `fkRegeln[firmaId]`, Hauptfirma `fkRegel`). Lohn, Belege, myPOS, Strafen, Apcoa nur bei der Hauptfirma.
+- **Kosten & Gewinn:** zeigt nur Autos, die im Zeitraum ausgewählt waren (`fzZeit.im`) oder Umsatz hatten – nicht mehr alle aus dem Kostenmodell.
+  Fahrername steht in der Fahrerkasse im festen Ergebnis-Balken rechts (bei zwei Firmen mit Firmenname).
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
