@@ -49,6 +49,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Uber:** Tabelle „automatik“: Zahlung = Fahrpreis − Bargeld + Rückerstattungen + Anpassungen Vorperiode (Endbetrag stimmt mit Uber).
   Nachträgliche Trinkgelder stecken dort in „Anpassungen“ → für exakte Trinkgelder den Uber-Monatsbericht (payments_driver-CSV)
   in der Fahrerkasse hochladen (eigene Auswertung, Aktionen zählen zur Zahlung, Firmen-Bankauszahlung wird übersprungen).
+- **Regel je Kassenschnitt:** Modell-Auswahl in der Fahrerkasse gilt nur für diesen Monat (`f.regelMonat`), Personalakte bleibt;
+  Schlüssel von Hand = festes Modell (z. B. 45 → Altvertrag 45) stellt das Modell ein. „📌 dauerhaft für ihn“ speichert in der Personalakte.
+  Unter jeder App-Zeile steht eine Erklärung für den Fahrer (`fkErklaerung`).
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
