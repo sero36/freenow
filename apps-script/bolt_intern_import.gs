@@ -112,7 +112,12 @@ function fbiListe_(j) {
 }
 
 function fbiFahrten_(von, bis) {
-  return fbiListe_(fbiAufruf_('fahrten?von=' + fbiDatum_(von) + '&bis=' + fbiDatum_(bis)));
+  return fbiListe_(fbiAufruf_('fahrten?von=' + fbiDatum_(von) + '&bis=' + fbiDatum_(bis))).filter(fbiEcht_);
+}
+/** Nur echte Fahrten speichern: abgeschlossen oder mit Betrag. Abgelehnte/verpasste Aufträge (z. B. driver_rejected, Preis 0)
+ *  würden die Tabelle sonst stark aufblähen (mehrere Tausend Zeilen im Monat) und spielen für Kasse und Umsatz keine Rolle. */
+function fbiEcht_(f) {
+  return /finish|complete|done|abgeschlossen/i.test(String(f && f.status || '')) || Number(fbiZahl_(f && f.preis)) > 0 || Number(fbiZahl_(f && f.trinkgeld)) > 0;
 }
 
 function fbiZahl_(v) {
