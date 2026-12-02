@@ -57,6 +57,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   (gleicher Fahrer, Auto, Minute ±1) zählen einmal. Schnittstelle liefert keine Provision → Satz `set_umsatz.boltMwPct`
   (Fahrerkasse → Bolt-Zeile „🚐 Bolt-Provision Mietwagen“). LOS-Autos (P-MW) gibt es nur bei Bolt: Umsatz = Fahrpreis − Provision
   (netto) in Analyse, Fahrerkasse (Schlüssel auf netto) und UK (dort keine zweite App-Gebühr).
+- **Fahrerkasse je Firma:** Fährt jemand im Zeitraum für mehrere Firmen (Firma je Schicht = Firma des Autos), erscheint oben ein
+  Umschalter; je Firma eigene Schichten/App-Zahlungen (nach Spalte Firma), eigener Speicherplatz (`fk_…_<firmaId>`, Hauptfirma ohne Zusatz)
+  und eigene Regel (Personalakte `fkRegeln[firmaId]`, Hauptfirma `fkRegel`). Lohn, Belege, myPOS, Strafen, Apcoa nur bei der Hauptfirma.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
