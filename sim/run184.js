@@ -1,0 +1,33 @@
+const {chromium}=require('playwright'); const fs=require('fs');
+const S='/tmp/claude-0/-home-user-freenow/74c9c00f-f05a-5ffe-a619-bf4de5411fff/scratchpad/';
+(async()=>{
+ const km=fs.readFileSync(S+'km_v44.json','utf8');
+ const app=fs.readFileSync('/home/user/personalverwaltung/personalakte.html','utf8');
+ const REAL=fs.readFileSync(S+'h/real.b64','utf8'); const SEED=fs.readFileSync(S+'h/sim_fk.json','utf8'); const UBER=fs.readFileSync(S+'h/auto_real.b64','utf8'); const mock=fs.readFileSync(S+'h/mock7.js','utf8').replace('seed.forEach(r=>window.__db[r.id]=r);','seed.splice(0,3); '+SEED+'.forEach(r=>seed.push(r)); seed.forEach(r=>window.__db[r.id]=r);').replace('__KM__',km).replace('if(tool==="download_file_content")','if(tool==="download_file_content" && args.fileId==="tf1") return {payload:{content:window.__REAL}}; if(tool==="download_file_content" && args.fileId==="1QOxY10TAa05cjQzmvwUXHZ2XzoY54b208Zh7xX4uqpg") return {payload:{content:window.__UBER}}; if(tool==="download_file_content")');
+ fs.writeFileSync(S+'h/t6.html','<!doctype html><html><head><meta charset="utf-8"><script>'+mock+'</script></head><body>'+app+'</body></html>');
+ const b=await chromium.launch(); const pg=await b.newPage({viewport:{width:390,height:780}});
+ const N='/tmp/claude-0/-home-user/74c9c00f-f05a-5ffe-a619-bf4de5411fff/scratchpad/npmtmp/';
+ await pg.route(/cdnjs|unpkg|jsdelivr|fonts\.g/, r=>{ const u=r.request().url();
+   const f = /react-dom/.test(u)? N+'react-dom-18.3.1/package/umd/react-dom.production.min.js' : /react\//.test(u)? N+'react-18.3.1/package/umd/react.production.min.js' : /htm/.test(u)? N+'htm-3.1.1/package/dist/htm.umd.js' : /xlsx/.test(u)? N+'xlsx/package/dist/xlsx.full.min.js' : /jspdf/.test(u)? N+'package/dist/jspdf.umd.min.js' : /pdf\.worker/.test(u)? N+'pdfjs/package/build/pdf.worker.min.js' : /pdf\.js\/|pdf\.min/.test(u)? N+'pdfjs/package/build/pdf.min.js' : null;
+   if(f) return r.fulfill({body:fs.readFileSync(f), contentType:'application/javascript'}); return r.fulfill({body:'', contentType:'text/css'}); });
+ const errs=[]; pg.on('pageerror',e=>errs.push(e.message));
+ await pg.addInitScript((u)=>{ window.__UBER=u; }, UBER); await pg.addInitScript((r)=>{ window.__REAL=r; }, REAL); await pg.goto('file://'+S+'h/t6.html'); await pg.waitForTimeout(2500);
+ await pg.waitForTimeout(5000);
+ const klick=async(re,sel)=>pg.evaluate(([src,sel])=>{ const re=new RegExp(src); const b=[...document.querySelectorAll(sel||'button,a')].find(x=>re.test(x.innerText.trim())); if(b){ b.click(); return true; } return false; }, [re,sel]);
+ await klick('^Fahrerkasse$') || await pg.evaluate(()=>{ const b=[...document.querySelectorAll('button.mkachel')].find(x=>/Fahrerkasse/.test(x.innerText)); b&&b.click(); }); await pg.waitForTimeout(1500);
+ const txt=async(sel)=>pg.evaluate((sel)=>{ const p=document.querySelector(sel); return p?p.innerText.replace(/\s+/g,' '):null; }, sel);
+ // Unternehmer vorher
+ await klick('Unternehmer$'); await pg.waitForTimeout(1500); const ukVor=await pg.evaluate((()=>{ const k=document.querySelector('.fkkopf'); const p=k&&[...k.children].find(x=>x.classList.contains('panel')); return p?p.innerText.replace(/\s+/g,' '):''; })); await klick('Fahrer$'); await pg.waitForTimeout(800);
+ const vorErg=await txt('.fkbetrag');
+ let rows='Date,Terminal ID,Type,Amount,Tip,Fee\n'; for(let d=1; d<=31; d++) for(let h=0; h<24; h++) rows+='2026-10-'+String(d).padStart(2,'0')+' '+String(h).padStart(2,'0')+':30:00,T1,Purchase,10.00,1.00,0.10\n';
+ await pg.setInputFiles('.fkpage input[type=file]', [{name:'myPOS_Oktober_2026.csv', mimeType:'text/csv', buffer:Buffer.from(rows)}]); await pg.waitForTimeout(2500);
+ console.log('BERICHT:', await txt('.fkimp'));
+ await pg.selectOption('.fkimp select', 'B-HD 1482'); await pg.waitForTimeout(1500);
+ const nachErg=await txt('.fkbetrag'); console.log('Fahrer vorher:', vorErg, '| nachher:', nachErg);
+ console.log('myPOS-Zeile:', await pg.evaluate(()=>{ const z=[...document.querySelectorAll('.fkapps-z')].find(x=>/myPOS/.test(x.innerText)); return z?z.innerText.replace(/\s+/g,' '):null; }));
+ await klick('Unternehmer$'); await pg.waitForTimeout(1500); const ukNach=await pg.evaluate((()=>{ const k=document.querySelector('.fkkopf'); const p=k&&[...k.children].find(x=>x.classList.contains('panel')); return p?p.innerText.replace(/\s+/g,' '):''; }));
+ const strip=(t)=>t.replace(/Dateien eingelesen.*?(?=Vormonat)/,'');
+ console.log('Unternehmer unverändert:', ukVor===ukNach, ukVor.length, '|', ukVor.slice(0,200));
+ const db=await pg.evaluate(()=>Object.entries(window.__db).filter(([k,r])=>r.kind==='fkx'||k==='set_fkt').map(([k,r])=>[k, JSON.stringify(r)]));
+ console.log('DB-Einträge:', db.map(x=>x[0]).join(', '), '| Klartext myPOS/Dateiname/Terminal enthalten:', db.some(x=>/mypos|myPOS_Oktober|"rows"|"karte"|"art"/.test(x[1])), '| Beispiel:', db[0]&&db[0][1].slice(0,90));
+ console.log('ERR',errs); await b.close(); })();

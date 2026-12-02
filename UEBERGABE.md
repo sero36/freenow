@@ -1,0 +1,58 @@
+# Übergabe für neue Chats – Demo KI Flottencockpit
+
+Stand: 02.12.2026 (Artifact-Version 415). Ein neuer Chat liest zuerst `CLAUDE.md` (feste Regeln) und dann diese Datei.
+
+## Wo liegt was
+- **App:** https://claude.ai/artifact/CeDZHwhEXYFg3ZJCs92yJi – eine einzige HTML-Datei (React 18 UMD + htm).
+  Die Datei liegt NICHT im Repository. Neuer Chat: mit dem Artifact-Tool `action: "read"` laden,
+  als `/home/user/personalverwaltung/personalakte.html` speichern, dort bearbeiten und an dieselbe URL veröffentlichen.
+- **Fähigkeiten der Seite:** db (`data/users/me`, `save` ersetzt den ganzen Datensatz), assets, sample (KI),
+  downloads, user, mcp (Google Drive, Parallel Search). Beim Neuveröffentlichen `capabilities` weglassen (bleibt erhalten).
+- **Simulation:** `sim/mock7.js` + `sim/run184.js` (Vorlage). Ablauf: App in eine Testseite mit Mock packen,
+  echten Datenstand aus der App-Datenbank (ArtifactData list/query) als Seed laden, Playwright mit 390×780,
+  Testschritte zwischen ` // Unternehmer vorher` und ` console.log('ERR'` einsetzen, Konsolenfehler ausgeben.
+  Pfade im Skript an das neue Scratchpad anpassen. Echte Daten nie ins Repository legen.
+  Syntaxprüfung: größtes `<script>` herausziehen → `node --check`.
+- **Assets-Mock einfrieren** (`Object.freeze`) – auf claude.ai ist der Namespace eingefroren; ein Proxy darauf
+  hatte vom 25.11. bis zur Korrektur alle Uploads kaputt gemacht. `assetsScan` ist deshalb ein einfaches Objekt.
+
+## Firmen
+Nur HeimDrive GmbH (Taxi) und HDP Drive Plus GmbH (Mietwagen). Es gibt keine weiteren Firmen – nichts dazu fragen oder anlegen.
+Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 6).
+
+## Feste fachliche Regeln (vom GF so festgelegt)
+- **Anzeige:** Name „Demo KI Flottencockpit“, Hinweis „Fantasiedaten, nur zu Programmierzwecken“
+  (Handy: `.demostreifen`, Desktop: `.demohinweis`). Funktionale Texte (Drive-Ordner „Flottencockpit Versand/Ablage“,
+  `FK_SCHL`, „Flottencockpit Abruf-Anfrage“) NICHT umbenennen.
+- **Strom:** Fahrer sind nie an Stromkosten beteiligt (`stromPct: 0`).
+- **Tank:** nur echte Tankbelege werden gutgeschrieben. Elektroautos: keine Tankkosten (Ladekarte).
+  Fahrer mit Elektro + Verbrenner im Monat: Tankbelege höchstens bis Sprit-Soll = km × Verbrauch × Spritpreis (`spritSoll`).
+  Minus/Kosten nur in der Unternehmerkasse, nicht in der Fahrerkasse.
+- **Apcoa:** Fahrerkasse = Einfahrten × 1,50 € (`APCOA_FAHRER`); Unternehmerkasse = Einfahrten × Bruttopreis je Auto.
+  Fahrer je Einfahrt = laufende Schicht; sonst nächster Check-in innerhalb 4 h oder Schicht ≤ 20 min vorher beendet; sonst niemand (nicht raten).
+  Nur Elektro- und Inklusionsautos haben Transponder. Feste Zuordnungen `TP_FEST`: M791→B-MP 5570E, M793→B-MP 5530E,
+  M790→B-MP 5532E, M789→B-AT 363, M715→B-MP 5502E; `TP_FEST_AB`: M571 ab 12/2026 → B-SU 3336.
+  `TP_INKLUSION`: B-SU 3600/3632 bis 11/2026, ab 12/2026 B-SU 3336 und B-SO 3336. B-SU 4200 hat keine Ladeberechtigung.
+  Erkennung des Apcoa-PDF am Inhalt, nicht am Dateinamen.
+- **P-Gebühr erst ab 12/2026** (`P_AB_REGEL`): B-SO 3336, B-SU 3336, B-SU 4200, B-SU 4205, B-BV 2727 – in Unternehmerkasse und Gewinn.
+- **Fahrzeugauswahl zeitabhängig** (`set_fahrzeuge.verlauf`): An-/Abwählen gilt ab jetzt, Vergangenheit bleibt.
+  Nicht angewählte Autos in der Unternehmerkasse ausblenden.
+- **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
+- **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
+  Gebühren sind in der App änderbar.
+- **Dokumente:** Fahrzeugschein (ZB I) und Konzessionsauszug nach dem Upload zuschneiden (KI liefert Ecken, Entzerrung),
+  Originalgröße auf weißem A4 (ZB I quer, Auszug hoch), KEIN Kontrast/Scan-Filter, Original behalten
+  (`assetIdOrig`, Knopf „Original“ unter dem Dokument). Hintergrundjob: 3 Versuche je Dokument, Timeouts, überspringen statt anhalten.
+- **Taxifunk:** Original-TAXI-ONE-Formular (AcroForm, `FUNK_VORLAGE`) mit pdf-lib füllen; feste Texte/Schrift nie ändern.
+- **Texte für Fahrer:** keine Wörter „SV/Sozialversicherung“, kein „%“/„Anteil“. Kein TaxiFusion-Logo.
+  Kündigungen brauchen eine eigenhändige Unterschrift.
+- Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
+
+## Offene Fragen an den GF
+- P-Regel für B-AT 363; Kampagnen-Bonus; Mietwagen-USt; FreeNow-Portal-Link.
+- Konzessionsnummern B-BV 2727, B-SU 4200, B-SU 4205; Transponder M501–M503, M792, M800, M801.
+- Doppelter Datensatz B-SU 3336; 
+- Unbekannte O-Zahlungen auch in der Unternehmerkasse?; „Alle“ in der Fahrzeugauswahl zeitabhängig machen?
+- 24 Dokumente ohne Datei neu hochladen. Drive-Ordner 0-GÜVEN muss der Nutzer selbst löschen (Connector darf nicht).
+- Zuschnitt: 8 fehlgeschlagene Dokumente neu versuchen?
+- Branch `freenow-abruf-einrichten` nach `main` übernehmen, damit CLAUDE.md/Übergabe automatisch geladen werden?
