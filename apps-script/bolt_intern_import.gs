@@ -17,7 +17,8 @@
  *
  * Schnittstelle: GET /fahrten?von=TT.MM.JJJJ&bis=TT.MM.JJJJ (max. 62 Tage je Anfrage, max. 60 Anfragen/Minute),
  * Header X-API-Key. Felder je Fahrt: datum, start, ende, status, fahrer_uuid, fahrer, fahrzeug_uuid, kennzeichen,
- * kategorie, km, preis, trinkgeld, bar. Eine Provision liefert die Schnittstelle NICHT.
+ * kategorie, km, preis, trinkgeld, bar. Eine Provision liefert die Schnittstelle (Stand 12/2026) nicht – kommt ein Feld
+ * „provision“/„kommission“/„commission“ dazu, wird es automatisch übernommen. Bis dahin schätzt die App sie mit dem Satz aus der Fahrerkasse.
  */
 
 var FBI_STANDARD_URL = 'https://hdpdriveplus-intern.de/api/partner/v1';
@@ -154,7 +155,7 @@ function fbiZeile_(f, jetzt) {
     f.fahrzeug_uuid || '',
     fbiZahl_(f.preis),
     fbiZahl_(f.trinkgeld),
-    '', // Provision: liefert die Schnittstelle nicht
+    fbiZahl_(f.provision != null ? f.provision : (f.kommission != null ? f.kommission : f.commission)), // Provision – sobald die Schnittstelle sie liefert
     FBI_FIRMA,
     jetzt
   ];

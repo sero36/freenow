@@ -54,7 +54,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   Unter jeder App-Zeile steht eine Erklärung für den Fahrer (`fkErklaerung`).
 - **Bolt HDP Drive Plus (intern API):** `apps-script/bolt_intern_import.gs` schreibt Blatt „Bolt Intern“ in „automatik“
   (Script-Eigenschaft `HDP_INTERN_API_KEY`, Funktion `flottenBoltInternEinrichten`). App liest es zusätzlich zu „Bolt API“, Doppelte
-  (gleicher Fahrer, Auto, Minute ±1) zählen einmal. Schnittstelle liefert keine Provision.
+  (gleicher Fahrer, Auto, Minute ±1) zählen einmal. Schnittstelle liefert keine Provision → Satz `set_umsatz.boltMwPct`
+  (Fahrerkasse → Bolt-Zeile „🚐 Bolt-Provision Mietwagen“). LOS-Autos (P-MW) gibt es nur bei Bolt: Umsatz = Fahrpreis − Provision
+  (netto) in Analyse, Fahrerkasse (Schlüssel auf netto) und UK (dort keine zweite App-Gebühr).
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
