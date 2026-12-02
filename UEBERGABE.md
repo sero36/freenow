@@ -44,6 +44,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Fahrzeug-Icons:** Vorlage des GF = IONIQ 5 (1:1 aus seinem Bild ausgeschnitten, `FZ_REF_IONIQ`). Alle anderen Modelle zeichnet die KI
   (`modelTier:"complex"`, Vorlage-Bild wird mitgeschickt) genau in diesem Stil, einmal je Modell (`fzs_<marke>-<modell>`, `stil:2`, bereinigt mit
   `svgSauber`, nur als <img>). Herstellerzeichen unten links. „🎨 Skizze neu zeichnen“ im geöffneten Fahrzeug.
+- **FREENOW-Tabelle:** Auszahlung steht in „Freenow Buchungen“ (früher „Freenow Guthaben“); `fnGuthaben` liest beide, sonst
+  Gesamteinnahmen − außerhalb der App. App-Anteil = Guthaben + Kommission − Trinkgeld.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
