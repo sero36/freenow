@@ -46,6 +46,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   `svgSauber`, nur als <img>). Herstellerzeichen unten links. „🎨 Skizze neu zeichnen“ im geöffneten Fahrzeug.
 - **FREENOW-Tabelle:** Auszahlung steht in „Freenow Buchungen“ (früher „Freenow Guthaben“); `fnGuthaben` liest beide, sonst
   Gesamteinnahmen − außerhalb der App. App-Anteil = Guthaben + Kommission − Trinkgeld.
+- **Uber:** Tabelle „automatik“: Zahlung = Fahrpreis − Bargeld + Rückerstattungen + Anpassungen Vorperiode (Endbetrag stimmt mit Uber).
+  Nachträgliche Trinkgelder stecken dort in „Anpassungen“ → für exakte Trinkgelder den Uber-Monatsbericht (payments_driver-CSV)
+  in der Fahrerkasse hochladen (eigene Auswertung, Aktionen zählen zur Zahlung, Firmen-Bankauszahlung wird übersprungen).
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
