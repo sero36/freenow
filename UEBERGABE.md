@@ -65,6 +65,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Taxifunk zeitabhängig:** Häkchen unter „Kosten einstellen“ speichert `funkVerlauf [{an, ab}]` – gilt ab dem Monat, frühere Monate
   bleiben (Kosten & Gewinn, Unternehmerkasse, Rest in der Fahrerkasse).
 - **Mitarbeiter:** Firmenfeld oben bietet in der Mitarbeiterliste „Alle Firmen“ (Standard); eine gewählte Firma zeigt nur deren Mitarbeiter.
+- **Mietwagen HDP (LOS):** Fahrer tanken selbst → keine Tankgutschrift (`SELBST_TANKEN_FIRMA`). Online-Zahlungen: Kassenschnitt-Prognose
+  je Firma (wie Fahrerkasse), bei zwei Firmen Summe + Teile. Bolt: Fahrer bekommt nur App-Fahrten + Trinkgeld − Provision gutgeschrieben.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
