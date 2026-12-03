@@ -67,8 +67,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Mitarbeiter:** Firmenfeld oben bietet in der Mitarbeiterliste „Alle Firmen“ (Standard); eine gewählte Firma zeigt nur deren Mitarbeiter.
 - **Mietwagen HDP (LOS):** Fahrer tanken selbst → keine Tankgutschrift (`SELBST_TANKEN_FIRMA`). Online-Zahlungen: Kassenschnitt-Prognose
   je Firma (wie Fahrerkasse), bei zwei Firmen Summe + Teile. Bolt: Fahrer bekommt nur App-Fahrten + Trinkgeld − Provision gutgeschrieben.
-- **Unternehmerkasse:** App-Einnahmen aller Firmen, deren Autos ausgewählt sind (nicht nur HeimDrive) – sonst fehlten die Bolt-App-Zahlungen
-  und Trinkgelder der LOS-Mietwagen, obwohl deren Umsatz und P-Gebühr drinstehen.
+- **Unternehmerkasse je Firma:** Umschalter HeimDrive (Taxi) | HDP (MW). Je Firma nur deren Autos (Firma des Autos, ohne Firma = HeimDrive),
+  App-Einnahmen nach Spalte Firma (ohne Firma = HeimDrive), eigener Datensatz (`ukRecId`: HeimDrive `uk_<Monat>`, sonst `uk_<Monat>_<firmaId>`).
+  Lohn-Abgleich mit der Fahrerkasse über die Firma des Mitarbeiters.
 - **P Mietwagen im Startmonat anteilig:** SV + ½ Versicherung zählen ab der ersten Fahrt bis Monatsende (`betriebsAnteil`, Betriebsbeginn =
   erste Schicht/Fahrt in den Daten, nur wenn nach Datenbeginn). LOS-ZZ 774 ab 23.11. (8/30), LOS-BQ 328 ab 24.11. (7/30), LOS-RY 204 ab 29.11. (2/30).
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
