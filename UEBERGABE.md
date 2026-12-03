@@ -77,6 +77,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Energie-Untergrenze (Gewinn):** Strom bzw. Tank mind. 10–15 % vom Umsatz je nach Preis in den Grundwerten (`energiePct`: Strom 0,50→10 %,
   0,90 €/kWh→15 %; Sprit 1,50→10 %, 2,10 €→15 %). Gilt im Rest der Fahrerkasse (Strom bei Elektro; „Tank geschätzt“, wenn Belege darunter)
   und in Kosten & Gewinn (Sprit). Mietwagen: kein Sprit (Fahrer tanken selbst). Fahrer-Kassenschnitt selbst bleibt unverändert.
+- **Rest (Fahrerkasse):** + Eigenbeteiligung des Fahrers (Einnahme der Firma). P-Gebühr bei einem Auto auf mind. den Umsatz des Fahrers
+  (inkl. Extra-Umsatz) – TaxiFusion kann unvollständig sein.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
