@@ -74,6 +74,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   erste Schicht/Fahrt in den Daten, nur wenn nach Datenbeginn). LOS-ZZ 774 ab 23.11. (8/30), LOS-BQ 328 ab 24.11. (7/30), LOS-RY 204 ab 29.11. (2/30).
 - **Mietwagen (P Mietwagen, HDP/LOS):** kein TaxiFusion und kein Eichamt – weder in der Unternehmerkasse (TaxiFusion je Pacht-Taxi nur mit
   Taxameter-Schichten) noch in Kosten & Gewinn / Rest (`KOSTEN_OHNE_BEI_MW`, `kostenBeiP`). Posten im Kostenmodell bleiben stehen, zählen nur nicht.
+- **Energie-Untergrenze (Gewinn):** Strom bzw. Tank mind. 10–15 % vom Umsatz je nach Preis in den Grundwerten (`energiePct`: Strom 0,50→10 %,
+  0,90 €/kWh→15 %; Sprit 1,50→10 %, 2,10 €→15 %). Gilt im Rest der Fahrerkasse (Strom bei Elektro; „Tank geschätzt“, wenn Belege darunter)
+  und in Kosten & Gewinn (Sprit). Mietwagen: kein Sprit (Fahrer tanken selbst). Fahrer-Kassenschnitt selbst bleibt unverändert.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
