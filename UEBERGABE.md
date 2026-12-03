@@ -67,6 +67,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Mitarbeiter:** Firmenfeld oben bietet in der Mitarbeiterliste „Alle Firmen“ (Standard); eine gewählte Firma zeigt nur deren Mitarbeiter.
 - **Mietwagen HDP (LOS):** Fahrer tanken selbst → keine Tankgutschrift (`SELBST_TANKEN_FIRMA`). Online-Zahlungen: Kassenschnitt-Prognose
   je Firma (wie Fahrerkasse), bei zwei Firmen Summe + Teile. Bolt: Fahrer bekommt nur App-Fahrten + Trinkgeld − Provision gutgeschrieben.
+- **Unternehmerkasse:** App-Einnahmen aller Firmen, deren Autos ausgewählt sind (nicht nur HeimDrive) – sonst fehlten die Bolt-App-Zahlungen
+  und Trinkgelder der LOS-Mietwagen, obwohl deren Umsatz und P-Gebühr drinstehen.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
