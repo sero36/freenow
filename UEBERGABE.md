@@ -72,6 +72,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   Lohn-Abgleich mit der Fahrerkasse über die Firma des Mitarbeiters.
 - **P Mietwagen im Startmonat anteilig:** SV + ½ Versicherung zählen ab der ersten Fahrt bis Monatsende (`betriebsAnteil`, Betriebsbeginn =
   erste Schicht/Fahrt in den Daten, nur wenn nach Datenbeginn). LOS-ZZ 774 ab 23.11. (8/30), LOS-BQ 328 ab 24.11. (7/30), LOS-RY 204 ab 29.11. (2/30).
+- **Mietwagen (P Mietwagen, HDP/LOS):** kein TaxiFusion und kein Eichamt – weder in der Unternehmerkasse (TaxiFusion je Pacht-Taxi nur mit
+  Taxameter-Schichten) noch in Kosten & Gewinn / Rest (`KOSTEN_OHNE_BEI_MW`, `kostenBeiP`). Posten im Kostenmodell bleiben stehen, zählen nur nicht.
 - **Lohn:** Lohn in der Unternehmerkasse eintragen ⇄ „überwiesen“ in der Fahrerkasse (beide Richtungen, wird verrechnet).
 - **Unbekannte O-Zahlungen 11/2026:** nur als verschleierte Summen je Fahrer (`fkx_*`, art „unbekannt“) gespeichert,
   Gebühren sind in der App änderbar.
