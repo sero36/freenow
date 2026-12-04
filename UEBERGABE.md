@@ -127,7 +127,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   Umzug Drive → App hält bei vollem Speicher an (`umzug.voll`, keine Leiste), zählt das nicht als Fehlversuch; alte „quota_or_state“-Fehler werden neu versucht.
   Kategorie „Firma & Formulare“ nach Firma gruppiert (`spFirmen`, Schreibvarianten zusammengeführt, Badge aktuell/alt, alles wählen je Firma);
   jede Kategorie nach Größe/Name sortierbar. Datei antippen → App-Popup (`dateiOeffnen` → `DateiViewer`/`PdfModal`), keine /_blob-Links (im Rahmen gesperrt).
-- **Frühere Firma (`ALT_FIRMA_RE`):** App-Regel entfernt bei jedem Öffnen deren Dokumente aus Akten und Firmenablage und löscht Dateien ohne Verweis.
+- **Frühere Firmen (`ALT_FIRMA_RE`):** App-Regel entfernt bei jedem Öffnen deren Dokumente aus Akten und Firmenablage und löscht Dateien ohne Verweis.
+  Ausnahme: Dokumente, deren Feld `firma` eine heutige Firma ist (z. B. Kaufvertrag von der alten Firma), bleiben.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF
