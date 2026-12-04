@@ -2,6 +2,7 @@
 // Läuft im eigenen Chrome, mit deiner normalen TaxiFusion-Anmeldung. Es wird kein Passwort gespeichert.
 // Ablauf: TaxiFusion-Tab (im Hintergrund) öffnen → in der Seite die Schichten aller Konten holen → an die Google-Web-App schicken.
 
+const KONTEN = ["42902", "42905"]; // immer beide versuchen, auch wenn TaxiFusion sie nicht als verknüpft meldet
 const STUNDE_AB = 5;          // frühestens ab 5 Uhr
 const PRUEF_MIN = 60;         // jede Stunde prüfen, ob heute schon erfolgreich abgerufen wurde
 
@@ -40,7 +41,7 @@ async function abrufen(wie) {
     if (tabs.length) tabId = tabs[0].id;
     else { const t = await chrome.tabs.create({ url: "https://app.taxifusion.de/dashboard", active: false }); tabId = t.id; eigenerTab = true; await geladen(tabId); }
 
-    const [erg] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: tfSeitenAbruf, args: [von, bis] });
+    const [erg] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: tfSeitenAbruf, args: [von, bis, KONTEN] });
     const daten = erg && erg.result;
     if (!daten || !daten.ok) throw new Error((daten && daten.fehler) || "Keine Antwort aus der TaxiFusion-Seite");
 
@@ -49,10 +50,12 @@ async function abrufen(wie) {
     const txt = await r.text(); let a = {}; try { a = JSON.parse(txt); } catch (e) { throw new Error("Web-App antwortet nicht wie erwartet (HTTP " + r.status + ")"); }
     if (!a.ok) throw new Error("Web-App: " + (a.fehler || "Fehler"));
 
-    const text = daten.konten.map(k => k.kunde + ": " + k.shifts.length + " Schichten").join(" · ");
-    await chrome.storage.local.set({ letzterErfolg: Date.now(), letzterStatus: "✓ " + new Date().toLocaleString("de-DE") + " (" + wie + ") – " + text });
-    chrome.action.setBadgeText({ text: "" });
-    return { ok: true, text };
+    const text = daten.konten.map(k => k.fehler ? k.kunde + ": ✕ " + k.fehler : k.kunde + ": " + k.shifts.length + " Schichten").join(" · ");
+    const fehlerKonten = daten.konten.filter(k => k.fehler);
+    if (fehlerKonten.length === daten.konten.length) throw new Error(text);
+    await chrome.storage.local.set({ letzterErfolg: Date.now(), letzterStatus: (fehlerKonten.length ? "⚠ " : "✓ ") + new Date().toLocaleString("de-DE") + " (" + wie + ") – " + text });
+    chrome.action.setBadgeText({ text: fehlerKonten.length ? "!" : "" }); if (fehlerKonten.length) chrome.action.setBadgeBackgroundColor({ color: "#9A5B00" });
+    return { ok: !fehlerKonten.length, text };
   } catch (e) {
     const text = String((e && e.message) || e);
     await chrome.storage.local.set({ letzterStatus: "✕ " + new Date().toLocaleString("de-DE") + " (" + wie + ") – " + text });
@@ -75,7 +78,7 @@ function geladen(tabId) {
 }
 
 // Läuft IN der TaxiFusion-Seite (gleiche Anmeldung wie im Browser). Holt alle Konten (Hauptkonto + verknüpfte Konten).
-async function tfSeitenAbruf(von, bis) {
+async function tfSeitenAbruf(von, bis, bekannte) {
   const API = "https://api.app.taxifusion.de";
   const t = localStorage.getItem("authToken");
   const kopf = { "Content-Type": "application/json", "Accept": "application/json, text/plain, */*" };
@@ -92,13 +95,26 @@ async function tfSeitenAbruf(von, bis) {
     if (!p || p.customerNumber == null) p = await anfrage("/cpanel/profile");
     if (!p || p.customerNumber == null) throw new Error("Kundennummer nicht gefunden – bitte bei TaxiFusion anmelden.");
     start = aktuell = String(p.customerNumber);
-    const nummern = [start].concat((p.subAccounts || []).map(s => String(s.customerNumber)).filter(n => n && n !== start));
+    let subs = p.subAccounts;
+    if (!Array.isArray(subs)) { try { const v = await anfrage("/cpanel/profile"); subs = (v && v.subAccounts) || []; } catch (e) { subs = []; } }
+    const nummern = [start];
+    subs.map(s => String(s.customerNumber)).concat((bekannte || []).map(String)).forEach(n => { if (n && nummern.indexOf(n) < 0) nummern.push(n); });
     const konten = [];
     for (const nr of nummern) {
-      if (nr !== aktuell) { await anfrage("/cpanel/switch-account/" + nr); aktuell = nr; }
-      const shifts = await anfrage("/cpanel/shifts", { method: "POST", body: JSON.stringify({ rangeStartAt: von, rangeEndAt: bis, driverNumber: null, licenseNumber: null, concession: null }) });
-      if (!Array.isArray(shifts)) throw new Error("Konto " + nr + ": Antwort ist keine Liste");
-      konten.push({ kunde: nr, shifts });
+      try {
+        if (nr !== aktuell) {
+          await anfrage("/cpanel/switch-account/" + nr);
+          const q = await anfrage("/cpanel/profile/simple");           // prüfen, ob der Wechsel wirklich geklappt hat
+          aktuell = q && q.customerNumber != null ? String(q.customerNumber) : nr;
+          if (aktuell !== nr) throw new Error("Wechsel nicht möglich – einmal mit " + nr + " bei TaxiFusion anmelden");
+        }
+        const shifts = await anfrage("/cpanel/shifts", { method: "POST", body: JSON.stringify({ rangeStartAt: von, rangeEndAt: bis, driverNumber: null, licenseNumber: null, concession: null }) });
+        if (!Array.isArray(shifts)) throw new Error("Antwort ist keine Liste");
+        konten.push({ kunde: nr, shifts });
+      } catch (e) {
+        if (/Nicht bei TaxiFusion angemeldet/.test(String(e && e.message)) && nr === start) throw e;
+        konten.push({ kunde: nr, fehler: String((e && e.message) || e).replace(/^\/cpanel\/switch-account\/\d+: /, "Wechsel: ").slice(0, 120) });
+      }
     }
     return { ok: true, konten };
   } catch (e) {

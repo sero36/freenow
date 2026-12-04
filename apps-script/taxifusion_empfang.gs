@@ -53,6 +53,7 @@ function tfEmpfangSchreiben(konten, jetzt) {
     for (const k of konten) {
       const konto = TF_KONTEN.filter(x => x.kunde === String(k.kunde))[0];
       if (!konto) { ergebnis.push(k.kunde + ": unbekanntes Konto – übersprungen"); continue; }
+      if (k.fehler) { status.push([konto.firma, konto.kunde, "FEHLER", String(k.fehler).slice(0, 200), jetzt]); ergebnis.push(konto.kunde + ": Fehler"); continue; }
       const shifts = Array.isArray(k.shifts) ? k.shifts : [];
       zeilen = zeilen.concat(shifts.map(s => tfZeile(s, konto, jetzt)));
       if (rohAn) { try { tfRohSpeichern(shifts, konto, jetzt); } catch (e) { } }

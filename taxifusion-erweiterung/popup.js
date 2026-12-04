@@ -12,7 +12,8 @@ $("speichern").onclick = async () => {
 $("jetzt").onclick = async () => {
   $("jetzt").disabled = true; $("st").textContent = "Abruf läuft …";
   const a = await chrome.runtime.sendMessage({ art: "jetzt" });
-  $("st").textContent = (a && a.ok ? "✓ " : "✕ ") + ((a && a.text) || "");
+  const s = await chrome.storage.local.get("letzterStatus");
+  $("st").textContent = s.letzterStatus || ((a && a.ok ? "✓ " : "✕ ") + ((a && a.text) || ""));
   $("jetzt").disabled = false;
 };
 zeigen();
