@@ -19,6 +19,7 @@
  * Einmalig ausführen:  tfEinrichten()   -> danach Passwörter eintragen (siehe unten)
  * Täglicher Abruf:     tfTaeglichLaden()  -> Vormonat + laufender Monat
  * Einmalig Historie:   taxifusionVergangenheitLaden()  -> die letzten 6 Monate, Monat für Monat
+ * Fehlersuche Login:  tfLoginTest()  -> zeigt im Protokoll, was TaxiFusion antwortet (ohne Passwort)
  */
 
 // Konten ohne Passwörter. Die Passwörter liegen in den Script-Eigenschaften TF_PW_<Kundennummer>.
@@ -108,7 +109,7 @@ function tfLogin(kunde, passwort) {
   urls.forEach(u => felder.forEach(f => wege.push({ url: u, feld: f })));
 
   for (const weg of wege) {
-    const body = { password: passwort };
+    const body = { password: String(passwort).trim() };
     body[weg.feld] = kunde;
     let res;
     try {
@@ -121,6 +122,28 @@ function tfLogin(kunde, passwort) {
     }
   }
   throw new Error("Login fehlgeschlagen. Passwort prüfen.");
+}
+
+/** Fehlersuche: probiert alle Login-Wege und schreibt ins Protokoll, was TaxiFusion antwortet (ohne Passwort). */
+function tfLoginTest() {
+  const props = PropertiesService.getScriptProperties();
+  props.deleteProperty("TF_LOGIN_WEG");
+  for (const konto of TF_KONTEN) {
+    const pw = props.getProperty("TF_PW_" + konto.kunde);
+    if (!pw) { Logger.log(konto.kunde + ": Script-Eigenschaft TF_PW_" + konto.kunde + " fehlt"); continue; }
+    Logger.log(konto.kunde + ": Passwort hinterlegt (" + pw.length + " Zeichen, Leerzeichen am Rand: " + (pw !== pw.trim() ? "JA – entfernen!" : "nein") + ")");
+    const urls = [TF_API + "/login", "https://app.taxifusion.de/api/login", TF_API + "/cpanel/login", TF_API + "/auth/login"];
+    for (const u of urls) {
+      for (const f of ["customerNumber", "username"]) {
+        const body = { password: pw.trim() }; body[f] = konto.kunde;
+        try {
+          const r = UrlFetchApp.fetch(u, { method: "post", contentType: "application/json", payload: JSON.stringify(body), muteHttpExceptions: true, followRedirects: false });
+          const h = r.getAllHeaders(); const sc = [].concat(h["Set-Cookie"] || h["set-cookie"] || []).map(c => String(c).split("=")[0]);
+          Logger.log(konto.kunde + " " + u.replace("https://", "") + " [" + f + "] → " + r.getResponseCode() + " · Cookies: " + (sc.join(",") || "keine") + " · Antwort: " + r.getContentText().slice(0, 160).replace(/\s+/g, " "));
+        } catch (e) { Logger.log(konto.kunde + " " + u + " → Fehler " + e); }
+      }
+    }
+  }
 }
 
 /** Holt nur "name=wert" der Session-Cookies aus Set-Cookie (ohne Path, Expires usw.). */
