@@ -2,7 +2,7 @@
 // Läuft im eigenen Chrome, mit deiner normalen TaxiFusion-Anmeldung. Es wird kein Passwort gespeichert.
 // Ablauf: TaxiFusion-Tab (im Hintergrund) öffnen → in der Seite die Schichten aller Konten holen → an die Google-Web-App schicken.
 
-const KONTEN = ["42902", "42905"]; // immer beide versuchen, auch wenn TaxiFusion sie nicht als verknüpft meldet
+const KONTEN = []; // nur das angemeldete Konto (aktuell 42905); weitere Kundennummern hier eintragen, z. B. ["42902"]
 const STUNDE_AB = 5;          // frühestens ab 5 Uhr
 const PRUEF_MIN = 60;         // jede Stunde prüfen, ob heute schon erfolgreich abgerufen wurde
 
