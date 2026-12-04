@@ -103,6 +103,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   Fahrer-Erklärung bei HDP: `fkErklaerungHdp` (ohne %/Anteil/SV). Die App-Gutschrift-Erklärung heißt `fkAppErklaerung`.
   Unternehmerkasse: bei HDP-Fahrten keine zweite Provision (schon im Netto).
   In der Fahrerkasse heißt das Umsatzfeld bei HDP „Bolt netto (ca.)“ statt „TaxiFusion“.
+  Knopf „🚐 Erklärung ›“ unter dem Fahrernamen öffnet das Popup (Wort „Abrechnung“ dort nie verwenden – Anweisung GF).
+  FreeNow-Zeile ist bei HDP-Fahrern ausgeblendet (nur sichtbar, falls doch FreeNow-Werte da sind).
 - **Regel-Vorlagen:** Liegt der Umsatz unter der niedrigsten Stufe, gilt die niedrigste Stufe (z. B. „MW Schicht 45-250“ unter 4.000 € → 40), nicht mehr pauschal 50.
 - **TaxiFusion-Login (seit 12/2026):** POST `api.app.taxifusion.de/login` mit `{username, password}` → JSON `{token}`, danach `Authorization: Bearer`.
   Kein `tf-session`-Cookie mehr (alte Skripte scheitern daran). Fehlersuche: `tfLoginTest()` in taxifusion_import.gs.
