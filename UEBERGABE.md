@@ -112,6 +112,12 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   `taxifusion-erweiterung/` (im Browser des GF, mit seiner TaxiFusion-Sitzung, Konten über `cpanel/switch-account/<Nr>`), täglich ab 5 Uhr
   → Web-App `apps-script/taxifusion_empfang.gs` (eigenes Apps-Script-Projekt, Schlüssel `TF_UPLOAD_KEY` nur als Script-Eigenschaft) → „TF Schichten“/„TF Status“.
   Keine Umgehung der Sperre über fremde Server.
+- **HDP-Portal (hdpdriveplus-intern.de):** HDP will Arbeitsverträge über ihr Portal. Fahrerakte (nur Firma HDP) → Bereich „HDP-Portal“
+  → „An HDP übertragen ›“ (kleines Fenster: Anrede, Status, Vertragsart, Eintritt, Befristung, Std., Lohn, Urlaub, Probezeit; Rest aus der Akte).
+  App legt Drive-Datei „Flottencockpit HDP-Auftrag“ (JSON mit den HDP-Formularfeldern) an → `apps-script/hdp_uebertragung.gs`
+  (eigenes Projekt „HDP Übertragung“, alle 5 Min., Login mit Script-Eigenschaften `HDP_WEB_USER`/`HDP_WEB_PW`, POST an
+  `/zentrale/mitarbeiter/neu` mit `action=speichern`, prüft vorher auf Doppelte) → Datei wird zu „Flottencockpit HDP-Ergebnis“ (nur Status)
+  → App-Regel liest sie, setzt `emp.hdp` (wartet/angelegt/vorhanden/fehler) und löscht die Datei. Keine Dokumente/PDFs, den Vertrag erstellt HDP.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF

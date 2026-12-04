@@ -1,0 +1,205 @@
+/**
+ * HDP-Übertragung: legt neue Fahrer automatisch im HDP-Portal an („Mitarbeiter anlegen“ auf hdpdriveplus-intern.de).
+ * Den Arbeitsvertrag erzeugt danach das HDP-Portal selbst aus diesen Angaben. Es werden KEINE Dokumente/PDFs übertragen,
+ * nur die Angaben aus dem Formular.
+ *
+ * Ablauf:
+ *  1. In der App beim Fahrer (Firma HDP Drive Plus) → „An HDP übertragen“. Die App legt in deinem Google Drive
+ *     eine kleine Datei „Flottencockpit HDP-Auftrag“ mit den Formularangaben ab.
+ *  2. Dieses Skript schaut alle 5 Minuten nach solchen Dateien, meldet sich mit deinen Zugangsdaten bei HDP an
+ *     und füllt „Mitarbeiter anlegen“ aus (wie „Anlegen“ drücken).
+ *  3. Danach wird die Datei mit dem Ergebnis überschrieben (die Fahrerangaben werden dabei entfernt) und heißt
+ *     „Flottencockpit HDP-Ergebnis“. Die App liest das Ergebnis, zeigt „✓ bei HDP angelegt“ und löscht die Datei.
+ *
+ * EINRICHTUNG (einmalig) – eigenes Apps-Script-Projekt (script.google.com → „Neues Projekt“, Name „HDP Übertragung“):
+ *  1. Diese Datei als einzige Datei einfügen (Inhalt von Code.gs ersetzen).
+ *  2. Zahnrad „Projekteinstellungen“ → „Script-Eigenschaften“ → hinzufügen:
+ *       HDP_WEB_USER = dein Benutzername für hdpdriveplus-intern.de
+ *       HDP_WEB_PW   = dein Passwort
+ *     (Nur dort eintragen – nicht in den Chat, nicht in die App, nicht ins Repository.)
+ *  3. Funktion hdpLoginTest ausführen (Berechtigungen bestätigen). Sie meldet sich nur an und prüft das Formular –
+ *     es wird NICHTS angelegt. Im Protokoll muss „✓ Login ok“ und „✓ Formular ok“ stehen.
+ *  4. Funktion hdpEinrichten ausführen → legt den 5-Minuten-Zeitplan an. Fertig.
+ */
+
+var HDP_BASIS = "https://hdpdriveplus-intern.de";
+var HDP_NEU_PFAD = "/zentrale/mitarbeiter/neu";
+var HDP_AUFTRAG = "Flottencockpit HDP-Auftrag";
+var HDP_ERGEBNIS = "Flottencockpit HDP-Ergebnis";
+// Felder, die das Skript ins HDP-Formular schreibt (alles andere aus dem Auftrag wird ignoriert)
+var HDP_FELDER = ["anrede", "vorname", "nachname", "geburtsdatum", "geburtsort", "nationalitaet", "familienstand", "anzahl_kinder",
+  "strasse", "hausnummer", "plz", "stadt", "land", "mobil", "email", "bereich", "bereich_custom", "status", "angemeldet",
+  "vertragsart", "befristet", "befristet_bis", "eintrittsdatum", "probezeit_monate", "wochenstunden", "urlaubstage",
+  "grundgehalt", "stundenlohn"];
+var HDP_PFLICHT = ["anrede", "vorname", "nachname", "geburtsdatum", "geburtsort", "strasse", "hausnummer", "plz", "stadt", "email",
+  "bereich", "vertragsart", "befristet", "eintrittsdatum", "wochenstunden"];
+
+function hdpEinrichten() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "hdpAuftraegePruefen").forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("hdpAuftraegePruefen").timeBased().everyMinutes(5).create();
+  Logger.log("✓ Zeitplan angelegt: alle 5 Minuten wird nach neuen Aufträgen aus der App geschaut.");
+}
+
+/** Nur prüfen: anmelden + Formular laden. Legt nichts an. */
+function hdpLoginTest() {
+  const s = hdpAnmelden();
+  Logger.log("✓ Login ok");
+  const f = hdpFormularLaden(s);
+  const fehlt = HDP_FELDER.filter(n => f.felder.indexOf(n) < 0);
+  Logger.log(fehlt.length ? "⚠ Im Formular fehlen Felder: " + fehlt.join(", ") + " – bitte Claude Bescheid geben." : "✓ Formular ok (" + f.felder.length + " Felder, Sicherheits-Token " + (f.csrf ? "da" : "nicht nötig") + ")");
+}
+
+/** Läuft alle 5 Minuten. */
+function hdpAuftraegePruefen() {
+  const it = DriveApp.searchFiles('title contains "' + HDP_AUFTRAG + '" and trashed = false');
+  const dateien = [];
+  while (it.hasNext()) dateien.push(it.next());
+  if (!dateien.length) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return; // läuft schon
+  try {
+    let sitzung = null, loginFehler = null;
+    for (const datei of dateien) {
+      let auftrag = null;
+      try { auftrag = JSON.parse(datei.getBlob().getDataAsString("UTF-8")); } catch (e) { }
+      let erg;
+      if (!auftrag || !auftrag.empId || !auftrag.felder) erg = { status: "fehler", meldung: "Auftrag nicht lesbar" };
+      else {
+        try {
+          if (!sitzung && !loginFehler) { try { sitzung = hdpAnmelden(); } catch (e) { loginFehler = hdpText(e); } }
+          erg = loginFehler ? { status: "fehler", meldung: loginFehler } : hdpAnlegen(sitzung, auftrag.felder);
+        } catch (e) { erg = { status: "fehler", meldung: hdpText(e) }; }
+      }
+      const aus = { empId: auftrag && auftrag.empId || "", auftrag: auftrag && auftrag.auftrag || "", status: erg.status,
+        meldung: erg.meldung || "", hdpId: erg.hdpId || "", zeit: new Date().toISOString() };
+      // Ergebnis zurück – die Fahrerangaben werden dabei überschrieben
+      datei.setContent(JSON.stringify(aus));
+      datei.setName(HDP_ERGEBNIS);
+      Logger.log((aus.status === "angelegt" ? "✓ " : "• ") + aus.status + (aus.meldung ? " – " + aus.meldung : ""));
+    }
+  } finally { lock.releaseLock(); }
+}
+
+/* ------------------------------------------------------------------ */
+
+function hdpText(e) { return String(e && e.message || e).slice(0, 200); }
+
+function hdpZugang() {
+  const p = PropertiesService.getScriptProperties();
+  const u = (p.getProperty("HDP_WEB_USER") || "").trim(), pw = p.getProperty("HDP_WEB_PW") || "";
+  if (!u || !pw) throw new Error("Zugangsdaten fehlen – HDP_WEB_USER und HDP_WEB_PW in den Script-Eigenschaften eintragen");
+  return { u: u, pw: pw };
+}
+
+/** Kleine Sitzung mit Cookies; folgt Weiterleitungen selbst, damit Cookies erhalten bleiben. */
+function hdpSitzung() {
+  const jar = {};
+  function merken(r) {
+    const h = r.getAllHeaders(); let sc = h["Set-Cookie"] || h["set-cookie"];
+    if (!sc) return; if (!Array.isArray(sc)) sc = [sc];
+    sc.forEach(c => { const m = String(c).match(/^\s*([^=;]+)=([^;]*)/); if (m) jar[m[1].trim()] = m[2]; });
+  }
+  function kopf() { return Object.keys(jar).map(k => k + "=" + jar[k]).join("; "); }
+  function abs(u, basis) { if (/^https?:/i.test(u)) return u; if (u.charAt(0) === "/") return HDP_BASIS + u; return basis.replace(/[^\/]*$/, "") + u; }
+  function holen(url, opt) {
+    opt = opt || {}; let u = abs(url, HDP_BASIS + "/"); let methode = opt.method || "get"; let payload = opt.payload;
+    for (let i = 0; i < 6; i++) {
+      const h = Object.assign({ "User-Agent": "Mozilla/5.0 (Flottencockpit)", "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8", "Referer": opt.referer || u }, opt.headers || {});
+      const c = kopf(); if (c) h.Cookie = c;
+      const o = { method: methode, headers: h, followRedirects: false, muteHttpExceptions: true };
+      if (payload != null && methode !== "get") o.payload = payload;
+      const r = UrlFetchApp.fetch(u, o); merken(r);
+      const code = r.getResponseCode();
+      if (code >= 300 && code < 400) {
+        const h2 = r.getAllHeaders(); const loc = h2.Location || h2.location;
+        if (!loc) return { code: code, url: u, text: r.getContentText(), weiter: [] };
+        const ziel = abs(String(loc), u);
+        if (opt.ohneWeiter) return { code: code, url: u, ziel: ziel, text: "" };
+        u = ziel; methode = "get"; payload = null; opt = { referer: u };
+        continue;
+      }
+      return { code: code, url: u, text: r.getContentText() };
+    }
+    throw new Error("Zu viele Weiterleitungen bei " + url);
+  }
+  return { holen: holen, jar: jar };
+}
+
+function hdpAnmelden() {
+  const z = hdpZugang();
+  const s = hdpSitzung();
+  const seite = s.holen("/login");
+  if (seite.code !== 200) throw new Error("HDP-Login-Seite nicht erreichbar (" + seite.code + ")");
+  const form = (seite.text.match(/<form[\s\S]*?<\/form>/i) || [seite.text])[0];
+  const daten = {};
+  // versteckte Felder (z. B. csrf_token) übernehmen
+  (form.match(/<input[^>]*>/gi) || []).forEach(inp => {
+    const n = (inp.match(/\bname=["']([^"']+)["']/i) || [])[1]; if (!n) return;
+    const typ = ((inp.match(/\btype=["']([^"']+)["']/i) || [])[1] || "text").toLowerCase();
+    const v = (inp.match(/\bvalue=["']([^"']*)["']/i) || [])[1] || "";
+    if (typ === "hidden") daten[n] = hdpEntity(v);
+    else if (typ === "password") daten[n] = z.pw;
+    else if (typ === "checkbox") { if (/remember|merken/i.test(n)) daten[n] = v || "y"; }
+    else if (typ === "text" || typ === "email") daten[n] = z.u;
+  });
+  if (!Object.keys(daten).some(k => daten[k] === z.pw)) { daten.username = z.u; daten.password = z.pw; }
+  const ziel = ((form.match(/<form[^>]*\baction=["']([^"']*)["']/i) || [])[1]) || "/login";
+  const r = s.holen(ziel || "/login", { method: "post", payload: daten, referer: HDP_BASIS + "/login", ohneWeiter: true });
+  if (!(r.code >= 300 && r.code < 400) || /\/login\b/i.test(r.ziel || "")) {
+    const m = hdpMeldung(r.text);
+    throw new Error("HDP-Login fehlgeschlagen" + (m ? ": " + m : " – Benutzername/Passwort prüfen"));
+  }
+  s.holen(r.ziel); // Startseite einmal laden (setzt ggf. weitere Cookies)
+  return s;
+}
+
+function hdpFormularLaden(s) {
+  const r = s.holen(HDP_NEU_PFAD);
+  if (r.code !== 200 || /\/login\b/i.test(r.url)) throw new Error("Formular „Mitarbeiter anlegen“ nicht erreichbar (" + r.code + ")");
+  const csrf = hdpEntity((r.text.match(/<meta[^>]*name=["']csrf-token["'][^>]*content=["']([^"']+)["']/i) || r.text.match(/name=["']csrf_token["'][^>]*value=["']([^"']+)["']/i) || [])[1] || "");
+  const form = (r.text.match(/<form[^>]*id=["']MitarbeiterForm["'][\s\S]*?<\/form>/i) || [r.text])[0];
+  const felder = []; (form.match(/\bname=["']([a-z_]+)["']/gi) || []).forEach(x => { const n = x.replace(/^name=["']|["']$/gi, ""); if (felder.indexOf(n) < 0) felder.push(n); });
+  return { csrf: csrf, felder: felder, text: r.text };
+}
+
+/** Legt einen Mitarbeiter an. Gibt {status:"angelegt"|"vorhanden"|"fehler", meldung, hdpId} zurück. */
+function hdpAnlegen(s, f) {
+  const fehlt = HDP_PFLICHT.filter(k => !String(f[k] == null ? "" : f[k]).trim());
+  if (fehlt.length) return { status: "fehler", meldung: "Pflichtangaben fehlen: " + fehlt.join(", ") };
+  // schon vorhanden? (Doppelte vermeiden, falls der Auftrag zweimal kommt)
+  const liste = s.holen("/zentrale/mitarbeiter/");
+  if (liste.code === 200 && hdpSchonDa(liste.text, f.vorname, f.nachname)) return { status: "vorhanden", meldung: "Mitarbeiter mit diesem Namen gibt es bei HDP schon – nicht doppelt angelegt" };
+  const form = hdpFormularLaden(s);
+  const daten = {};
+  HDP_FELDER.forEach(k => { if (f[k] != null && String(f[k]) !== "") daten[k] = String(f[k]); });
+  if (!daten.land) daten.land = "Deutschland";
+  if (form.csrf) daten.csrf_token = form.csrf;
+  daten.action = "speichern";
+  const r = s.holen(HDP_NEU_PFAD, { method: "post", payload: daten, referer: HDP_BASIS + HDP_NEU_PFAD, ohneWeiter: true,
+    headers: Object.assign({ "Origin": HDP_BASIS }, form.csrf ? { "X-CSRFToken": form.csrf } : {}) });
+  if (r.code >= 300 && r.code < 400 && !/\/neu\b|\/login\b/i.test(r.ziel || "")) {
+    const id = ((r.ziel || "").match(/\/mitarbeiter\/(\d+)/) || [])[1] || "";
+    // Gegenprobe: steht der Name jetzt in der Liste?
+    let ok = !!id;
+    if (!ok) { const l2 = s.holen("/zentrale/mitarbeiter/"); ok = l2.code === 200 && hdpSchonDa(l2.text, f.vorname, f.nachname); }
+    return ok ? { status: "angelegt", hdpId: id } : { status: "fehler", meldung: "HDP hat gespeichert, aber der Mitarbeiter ist in der Liste nicht zu finden – bitte im Portal nachsehen" };
+  }
+  const m = hdpMeldung(r.text);
+  return { status: "fehler", meldung: "HDP hat nicht gespeichert (" + r.code + ")" + (m ? ": " + m : "") };
+}
+
+function hdpNorm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/\s+/g, " ").trim(); }
+function hdpSchonDa(html, vn, nn) {
+  const t = hdpNorm(hdpEntity(String(html).replace(/<[^>]+>/g, " ")));
+  const v = hdpNorm(vn), n = hdpNorm(nn);
+  if (!v || !n) return false;
+  return t.indexOf(v + " " + n) >= 0 || t.indexOf(n + ", " + v) >= 0 || t.indexOf(n + " " + v) >= 0;
+}
+function hdpEntity(t) { return String(t || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " "); }
+/** Fehlermeldung aus der HDP-Seite herauslesen (Flash-Meldung). */
+function hdpMeldung(html) {
+  const s = String(html || "");
+  const m = s.match(/<div[^>]*class=["'][^"']*(?:alert|flash|error|danger|toast)[^"']*["'][^>]*>([\s\S]{0,600}?)<\/div>/i);
+  if (!m) return "";
+  return hdpEntity(m[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 160);
+}
