@@ -93,6 +93,7 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   In der Vertragsliste steht klein „📝 Intern: erstellt am …“ (`erstelltAm`, bleibt beim Unterschreiben erhalten); nur für uns, nicht im PDF.
 - **Kein Google Drive mehr (Anweisung GF, 04.12.2026):** Dateien liegen im App-Speicher (assets). Umzugs-Job beim Öffnen
   (`umzug`, nach dem Zuschnitt) holt jede nur als Drive-Link gespeicherte Datei einmal und setzt `assetId`/`assetIdOrig`, `umzug`; 3 Versuche, dann `umzugFehler`.
+  Dateien über 10 MB gibt die Drive-Schnittstelle nicht heraus → `umzugFehler`, Grund „über 10 MB – bleibt in Drive“, kein Abbruch des Umzugs.
   Drive-Ablage, täglicher und 4-h-Drive-Abgleich abgeschaltet, ☁-Drive-Knöpfe entfernt. Rest (Drive-Suche, „Fahrer Modell“, Drive-Texte) folgt nach dem Umzug.
 - **HDP (Mietwagen) rechnet vom Nettoumsatz ab** (= Bolt „Deine Einnahmen“, z. B. Nov. 2026 Mohannad 1.991,83).
   Die HDP-Schnittstelle liefert den Fahrpreis OHNE Trinkgeld, Stornogebühren, Ausgleichszahlungen und Bolt-Aktionen fehlen.
@@ -101,6 +102,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   aus der Bolt-App ein (`f.boltAbr`), wird exakt gerechnet: Fahrer steht Netto × Regel − Eigenbeteiligung zu, Ergebnis = Bargeld − das → wer zahlt wem.
   Fahrer-Erklärung bei HDP: `fkErklaerungHdp` (ohne %/Anteil/SV). Die App-Gutschrift-Erklärung heißt `fkAppErklaerung`.
   Unternehmerkasse: bei HDP-Fahrten keine zweite Provision (schon im Netto).
+  In der Fahrerkasse heißt das Umsatzfeld bei HDP „Bolt netto (ca.)“ statt „TaxiFusion“.
+- **Regel-Vorlagen:** Liegt der Umsatz unter der niedrigsten Stufe, gilt die niedrigste Stufe (z. B. „MW Schicht 45-250“ unter 4.000 € → 40), nicht mehr pauschal 50.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF
