@@ -90,6 +90,7 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   Kündigungen brauchen eine eigenhändige Unterschrift.
 - **Arbeitsvertrag:** Datum unter den Unterschriften („Ort, Datum“) = Arbeitsbeginn (`vertragDatum`), bei beiden Vorlagen;
   nur wenn „Datum der Unterzeichnung“ von Hand anders gesetzt wird (`datumHand`), gilt dieses. „Digital unterschrieben am …“ zeigt den echten Tag.
+  In der Vertragsliste steht klein „📝 Intern: erstellt am …“ (`erstelltAm`, bleibt beim Unterschreiben erhalten); nur für uns, nicht im PDF.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF
