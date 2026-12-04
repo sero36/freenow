@@ -94,6 +94,13 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Kein Google Drive mehr (Anweisung GF, 04.12.2026):** Dateien liegen im App-Speicher (assets). Umzugs-Job beim Öffnen
   (`umzug`, nach dem Zuschnitt) holt jede nur als Drive-Link gespeicherte Datei einmal und setzt `assetId`/`assetIdOrig`, `umzug`; 3 Versuche, dann `umzugFehler`.
   Drive-Ablage, täglicher und 4-h-Drive-Abgleich abgeschaltet, ☁-Drive-Knöpfe entfernt. Rest (Drive-Suche, „Fahrer Modell“, Drive-Texte) folgt nach dem Umzug.
+- **HDP (Mietwagen) rechnet vom Nettoumsatz ab** (= Bolt „Deine Einnahmen“, z. B. Nov. 2026 Mohannad 1.991,83).
+  Die HDP-Schnittstelle liefert den Fahrpreis OHNE Trinkgeld, Stornogebühren, Ausgleichszahlungen und Bolt-Aktionen fehlen.
+  Daher Schätzung: Fahrten + Trinkgeld − Bolt-Gebühr (Standard 30,7 %, `BOLT_MW_PCT_STANDARD`, änderbar in der Fahrerkasse),
+  angezeigt als „ca.“ mit Klammer, was fehlt (`HDP_FEHLT`). Trägt man in der Fahrerkasse „Deine Einnahmen“ + „Bargeld erhalten“
+  aus der Bolt-App ein (`f.boltAbr`), wird exakt gerechnet: Fahrer steht Netto × Regel − Eigenbeteiligung zu, Ergebnis = Bargeld − das → wer zahlt wem.
+  Fahrer-Erklärung bei HDP: `fkErklaerungHdp` (ohne %/Anteil/SV). Die App-Gutschrift-Erklärung heißt `fkAppErklaerung`.
+  Unternehmerkasse: bei HDP-Fahrten keine zweite Provision (schon im Netto).
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF
