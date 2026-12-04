@@ -91,6 +91,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Arbeitsvertrag:** Datum unter den Unterschriften („Ort, Datum“) = Arbeitsbeginn (`vertragDatum`), bei beiden Vorlagen;
   nur wenn „Datum der Unterzeichnung“ von Hand anders gesetzt wird (`datumHand`), gilt dieses. „Digital unterschrieben am …“ zeigt den echten Tag.
   In der Vertragsliste steht klein „📝 Intern: erstellt am …“ (`erstelltAm`, bleibt beim Unterschreiben erhalten); nur für uns, nicht im PDF.
+- **Kein Google Drive mehr (Anweisung GF, 04.12.2026):** Dateien liegen im App-Speicher (assets). Umzugs-Job beim Öffnen
+  (`umzug`, nach dem Zuschnitt) holt jede nur als Drive-Link gespeicherte Datei einmal und setzt `assetId`/`assetIdOrig`, `umzug`; 3 Versuche, dann `umzugFehler`.
+  Drive-Ablage, täglicher und 4-h-Drive-Abgleich abgeschaltet, ☁-Drive-Knöpfe entfernt. Rest (Drive-Suche, „Fahrer Modell“, Drive-Texte) folgt nach dem Umzug.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF
