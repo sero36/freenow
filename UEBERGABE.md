@@ -88,6 +88,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Taxifunk:** Original-TAXI-ONE-Formular (AcroForm, `FUNK_VORLAGE`) mit pdf-lib füllen; feste Texte/Schrift nie ändern.
 - **Texte für Fahrer:** keine Wörter „SV/Sozialversicherung“, kein „%“/„Anteil“. Kein TaxiFusion-Logo.
   Kündigungen brauchen eine eigenhändige Unterschrift.
+- **Arbeitsvertrag:** Datum unter den Unterschriften („Ort, Datum“) = Arbeitsbeginn (`vertragDatum`), bei beiden Vorlagen;
+  nur wenn „Datum der Unterzeichnung“ von Hand anders gesetzt wird (`datumHand`), gilt dieses. „Digital unterschrieben am …“ zeigt den echten Tag.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF
@@ -95,6 +97,6 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - Konzessionsnummern B-BV 2727, B-SU 4200, B-SU 4205; Transponder M501–M503, M800.
 - Doppelter Datensatz B-SU 3336; 
 - Unbekannte O-Zahlungen auch in der Unternehmerkasse?; „Alle“ in der Fahrzeugauswahl zeitabhängig machen?
-- 24 Dokumente ohne Datei neu hochladen. Drive-Ordner 0-GÜVEN muss der Nutzer selbst löschen (Connector darf nicht).
+- 24 Dokumente ohne Datei neu hochladen.
 - Zuschnitt: 8 fehlgeschlagene Dokumente neu versuchen?
 - Branch `freenow-abruf-einrichten` nach `main` übernehmen, damit CLAUDE.md/Übergabe automatisch geladen werden?
