@@ -28,6 +28,8 @@ const TF_KONTEN = [
   { kunde: "42905", firma: "HeimDrive GmbH" },
 ];
 const TF_BLATT = "TF Schichten";
+// Wie die TaxiFusion-Webseite (ohne Origin/Referer antwortet der Server teils mit 404)
+const TF_BROWSER = { "Origin": "https://app.taxifusion.de", "Referer": "https://app.taxifusion.de/sign-in", "Accept": "application/json, text/plain, */*" };
 const TF_API = "https://api.app.taxifusion.de";
 
 const TF_HEADER = [
@@ -115,7 +117,7 @@ function tfLogin(kunde, passwort) {
     body[weg.feld] = kunde;
     let res;
     try {
-      res = UrlFetchApp.fetch(weg.url, { method: "post", contentType: "application/json", payload: JSON.stringify(body), muteHttpExceptions: true, followRedirects: false });
+      res = UrlFetchApp.fetch(weg.url, { method: "post", contentType: "application/json", payload: JSON.stringify(body), headers: TF_BROWSER, muteHttpExceptions: true, followRedirects: false });
     } catch (e) { continue; }
     if (res.getResponseCode() >= 400) continue;
     let token = null;
@@ -123,7 +125,7 @@ function tfLogin(kunde, passwort) {
     const cookie = tfSessionCookie(res);
     if (token || cookie) {
       props.setProperty("TF_LOGIN_WEG", JSON.stringify(weg));
-      const h = { accept: "application/json" };
+      const h = Object.assign({}, TF_BROWSER);
       if (token) h.Authorization = "Bearer " + token;
       if (cookie) h.cookie = cookie;
       return h;
@@ -136,18 +138,19 @@ function tfLogin(kunde, passwort) {
 function tfLoginTest() {
   const props = PropertiesService.getScriptProperties();
   props.deleteProperty("TF_LOGIN_WEG");
+  try { const e = UrlFetchApp.fetch(TF_API + "/enums", { muteHttpExceptions: true, headers: TF_BROWSER }); Logger.log("Erreichbar? GET /enums → " + e.getResponseCode() + " (200 = TaxiFusion lässt Google durch)"); } catch (e) { Logger.log("Erreichbar? Fehler " + e); }
   for (const konto of TF_KONTEN) {
     const pw = props.getProperty("TF_PW_" + konto.kunde);
     if (!pw) { Logger.log(konto.kunde + ": Script-Eigenschaft TF_PW_" + konto.kunde + " fehlt"); continue; }
     Logger.log(konto.kunde + ": Passwort hinterlegt (" + pw.length + " Zeichen, Leerzeichen am Rand: " + (pw !== pw.trim() ? "JA – entfernen!" : "nein") + ")");
-    const urls = [TF_API + "/login", "https://app.taxifusion.de/api/login", TF_API + "/cpanel/login", TF_API + "/auth/login"];
-    for (const u of urls) {
-      for (const f of ["customerNumber", "username"]) {
+    const versuche = [[TF_API + "/login", "username", true], [TF_API + "/login", "username", false], [TF_API + "/login", "customerNumber", true], [TF_API + "/cpanel/login", "username", true]];
+    for (const [u, f, browser] of versuche) {
+      {
         const body = { password: pw.trim() }; body[f] = konto.kunde;
         try {
-          const r = UrlFetchApp.fetch(u, { method: "post", contentType: "application/json", payload: JSON.stringify(body), muteHttpExceptions: true, followRedirects: false });
+          const r = UrlFetchApp.fetch(u, { method: "post", contentType: "application/json", payload: JSON.stringify(body), headers: browser ? TF_BROWSER : {}, muteHttpExceptions: true, followRedirects: false });
           const h = r.getAllHeaders(); const sc = [].concat(h["Set-Cookie"] || h["set-cookie"] || []).map(c => String(c).split("=")[0]);
-          Logger.log(konto.kunde + " " + u.replace("https://", "") + " [" + f + "] → " + r.getResponseCode() + " · Cookies: " + (sc.join(",") || "keine") + " · Token: " + (/"token"\s*:/.test(r.getContentText()) ? "JA" : "nein") + (r.getResponseCode() >= 400 ? " · Antwort: " + r.getContentText().slice(0, 160).replace(/\s+/g, " ") : ""));
+          Logger.log(konto.kunde + " " + u.replace("https://", "") + " [" + f + (browser ? ", wie Browser" : ", ohne Browser-Kopf") + "] → " + r.getResponseCode() + " · Cookies: " + (sc.join(",") || "keine") + " · Token: " + (/"token"\s*:/.test(r.getContentText()) ? "JA" : "nein") + (r.getResponseCode() >= 400 ? " · Antwort: " + r.getContentText().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) : ""));
         } catch (e) { Logger.log(konto.kunde + " " + u + " → Fehler " + e); }
       }
     }
