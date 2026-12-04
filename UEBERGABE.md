@@ -125,6 +125,9 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   nicht wählbar, kommen sonst automatisch wieder). Weil sich nach dem Zusammenführen Akten eine Datei teilen können, löscht `caps.assets.delete`
   nur, wenn höchstens ein Datensatz die Datei verwendet (`assetZaehlen`); `deleteHart` nur für die Speicher-Seite.
   Umzug Drive → App hält bei vollem Speicher an (`umzug.voll`, keine Leiste), zählt das nicht als Fehlversuch; alte „quota_or_state“-Fehler werden neu versucht.
+  Kategorie „Firma & Formulare“ nach Firma gruppiert (`spFirmen`, Schreibvarianten zusammengeführt, Badge aktuell/alt, alles wählen je Firma);
+  jede Kategorie nach Größe/Name sortierbar. Datei antippen → App-Popup (`dateiOeffnen` → `DateiViewer`/`PdfModal`), keine /_blob-Links (im Rahmen gesperrt).
+- **Frühere Firma (`ALT_FIRMA_RE`):** App-Regel entfernt bei jedem Öffnen deren Dokumente aus Akten und Firmenablage und löscht Dateien ohne Verweis.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF
