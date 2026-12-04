@@ -118,6 +118,13 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   (eigenes Projekt „HDP Übertragung“, alle 5 Min., Login mit Script-Eigenschaften `HDP_WEB_USER`/`HDP_WEB_PW`, POST an
   `/zentrale/mitarbeiter/neu` mit `action=speichern`, prüft vorher auf Doppelte) → Datei wird zu „Flottencockpit HDP-Ergebnis“ (nur Status)
   → App-Regel liest sie, setzt `emp.hdp` (wartet/angelegt/vorhanden/fehler) und löscht die Datei. Keine Dokumente/PDFs, den Vertrag erstellt HDP.
+- **Dateispeicher (Assets) max. 1 GB / 5000 Dateien.** Seite „Speicher“ (Mehr → Daten): Belegung, Größte, „Gehört zu nichts“
+  (keine Akte/kein Datensatz/kein App-Quelltext verweist darauf, älter als 2 Std.), „Doppelt“ (gleiche Größe+Typ → SHA-256 des Inhalts,
+  Prüfsummen in localStorage `pv.sp.hash`; Zusammenführen stellt alle Verweise auf die älteste Datei um, löscht dann die Kopien),
+  „Nach Fahrer“ (Dokumente ankreuzen → „Für Claude kopieren“ mit `[empId|docId]` oder direkt löschen; Lohnabrechnungen aus dem Lohn-Import
+  nicht wählbar, kommen sonst automatisch wieder). Weil sich nach dem Zusammenführen Akten eine Datei teilen können, löscht `caps.assets.delete`
+  nur, wenn höchstens ein Datensatz die Datei verwendet (`assetZaehlen`); `deleteHart` nur für die Speicher-Seite.
+  Umzug Drive → App hält bei vollem Speicher an (`umzug.voll`, keine Leiste), zählt das nicht als Fehlversuch; alte „quota_or_state“-Fehler werden neu versucht.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF
