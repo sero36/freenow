@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "TaxiFusion → Flottencockpit",
+  "version": "1.0",
+  "description": "Holt jeden Morgen die TaxiFusion-Schichten (Vormonat + laufender Monat) aus deiner angemeldeten TaxiFusion-Sitzung und schickt sie an die Tabelle „Umsatzdaten App“.",
+  "permissions": ["alarms", "storage", "scripting", "tabs", "notifications"],
+  "host_permissions": [
+    "https://app.taxifusion.de/*",
+    "https://api.app.taxifusion.de/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "TaxiFusion → Flottencockpit" },
+  "icons": { "128": "icon128.png" }
+}

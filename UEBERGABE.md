@@ -108,6 +108,10 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
 - **Regel-Vorlagen:** Liegt der Umsatz unter der niedrigsten Stufe, gilt die niedrigste Stufe (z. B. „MW Schicht 45-250“ unter 4.000 € → 40), nicht mehr pauschal 50.
 - **TaxiFusion-Login (seit 12/2026):** POST `api.app.taxifusion.de/login` mit `{username, password}` → JSON `{token}`, danach `Authorization: Bearer`.
   Kein `tf-session`-Cookie mehr (alte Skripte scheitern daran). Fehlersuche: `tfLoginTest()` in taxifusion_import.gs.
+- **TaxiFusion sperrt seit 04.12.2026 Google-Server** (alles 404, auch `/enums`). Abruf deshalb über die Chrome-Erweiterung
+  `taxifusion-erweiterung/` (im Browser des GF, mit seiner TaxiFusion-Sitzung, Konten über `cpanel/switch-account/<Nr>`), täglich ab 5 Uhr
+  → Web-App `apps-script/taxifusion_empfang.gs` (eigenes Apps-Script-Projekt, Schlüssel `TF_UPLOAD_KEY` nur als Script-Eigenschaft) → „TF Schichten“/„TF Status“.
+  Keine Umgehung der Sperre über fremde Server.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF

@@ -1,0 +1,15 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><style>
+body{font:13px system-ui,sans-serif;width:300px;margin:12px;color:#132033}h1{font-size:15px;margin:0 0 8px}
+label{display:block;font-size:11px;color:#596679;margin-top:8px}input{width:100%;box-sizing:border-box;padding:6px;border:1px solid #D8DFE7;border-radius:6px}
+button{margin-top:10px;width:100%;padding:8px;border:0;border-radius:8px;background:#1C4F8A;color:#fff;font-weight:600;cursor:pointer}
+button.zweit{background:#EEF2F5;color:#132033}#st{margin-top:10px;font-size:12px;white-space:pre-wrap}small{color:#596679}
+</style></head><body>
+<h1>🚕 TaxiFusion → Flottencockpit</h1>
+<small>Holt jeden Morgen automatisch die Schichten (Vormonat + laufender Monat) – solange Chrome läuft und du bei TaxiFusion angemeldet bist.</small>
+<button id="jetzt">Jetzt abrufen</button>
+<div id="st"></div>
+<details id="einst"><summary style="margin-top:10px;cursor:pointer">Einstellungen</summary>
+<label>Web-App-Adresse (aus Apps Script)</label><input id="url" placeholder="https://script.google.com/macros/s/…/exec">
+<label>Schlüssel (aus tfEmpfangEinrichten)</label><input id="key" type="password">
+<button class="zweit" id="speichern">Speichern</button></details>
+<script src="popup.js"></script></body></html>
