@@ -82,8 +82,8 @@ function taxifusionAbrufen(von, bis) {
     try {
       const pw = props.getProperty("TF_PW_" + konto.kunde);
       if (!pw) throw new Error("Passwort fehlt (Script-Eigenschaft TF_PW_" + konto.kunde + ")");
-      const cookie = tfLogin(konto.kunde, pw);
-      const shifts = tfLadeSchichten(cookie, von, bis);
+      const kopf = tfLogin(konto.kunde, pw);
+      const shifts = tfLadeSchichten(kopf, von, bis);
       const zeilen = shifts.map(s => tfZeile(s, konto, jetzt));
       try { tfRohSpeichern(shifts, konto, jetzt); } catch (e) { Logger.log("Rohdaten nicht gespeichert (Schichten sind gespeichert): " + e); }
       neueZeilen = neueZeilen.concat(zeilen);
@@ -102,9 +102,11 @@ function taxifusionAbrufen(von, bis) {
 function tfLogin(kunde, passwort) {
   const props = PropertiesService.getScriptProperties();
   const gemerkt = props.getProperty("TF_LOGIN_WEG");
-  const urls = [TF_API + "/login", "https://app.taxifusion.de/api/login", TF_API + "/cpanel/login", TF_API + "/auth/login", "https://app.taxifusion.de/login"];
-  const felder = ["customerNumber", "username", "clientNumber"];
-  const wege = [];
+  // Seit 12/2026: POST https://api.app.taxifusion.de/login mit {username, password} → Antwort {token};
+  // weitere Abrufe mit "Authorization: Bearer <token>" (wie die TaxiFusion-Webseite). Ein tf-session-Cookie gibt es nicht mehr.
+  const urls = [TF_API + "/login", "https://app.taxifusion.de/api/login", TF_API + "/cpanel/login", TF_API + "/auth/login"];
+  const felder = ["username", "customerNumber", "clientNumber"];
+  const wege = [{ url: TF_API + "/login", feld: "username" }];
   if (gemerkt) wege.push(JSON.parse(gemerkt));
   urls.forEach(u => felder.forEach(f => wege.push({ url: u, feld: f })));
 
@@ -115,10 +117,16 @@ function tfLogin(kunde, passwort) {
     try {
       res = UrlFetchApp.fetch(weg.url, { method: "post", contentType: "application/json", payload: JSON.stringify(body), muteHttpExceptions: true, followRedirects: false });
     } catch (e) { continue; }
+    if (res.getResponseCode() >= 400) continue;
+    let token = null;
+    try { const j = JSON.parse(res.getContentText()); token = j && (j.token || j.accessToken || (j.data && j.data.token)); } catch (e) { }
     const cookie = tfSessionCookie(res);
-    if (cookie && res.getResponseCode() < 400) {
+    if (token || cookie) {
       props.setProperty("TF_LOGIN_WEG", JSON.stringify(weg));
-      return cookie;
+      const h = { accept: "application/json" };
+      if (token) h.Authorization = "Bearer " + token;
+      if (cookie) h.cookie = cookie;
+      return h;
     }
   }
   throw new Error("Login fehlgeschlagen. Passwort prüfen.");
@@ -139,7 +147,7 @@ function tfLoginTest() {
         try {
           const r = UrlFetchApp.fetch(u, { method: "post", contentType: "application/json", payload: JSON.stringify(body), muteHttpExceptions: true, followRedirects: false });
           const h = r.getAllHeaders(); const sc = [].concat(h["Set-Cookie"] || h["set-cookie"] || []).map(c => String(c).split("=")[0]);
-          Logger.log(konto.kunde + " " + u.replace("https://", "") + " [" + f + "] → " + r.getResponseCode() + " · Cookies: " + (sc.join(",") || "keine") + " · Antwort: " + r.getContentText().slice(0, 160).replace(/\s+/g, " "));
+          Logger.log(konto.kunde + " " + u.replace("https://", "") + " [" + f + "] → " + r.getResponseCode() + " · Cookies: " + (sc.join(",") || "keine") + " · Token: " + (/"token"\s*:/.test(r.getContentText()) ? "JA" : "nein") + (r.getResponseCode() >= 400 ? " · Antwort: " + r.getContentText().slice(0, 160).replace(/\s+/g, " ") : ""));
         } catch (e) { Logger.log(konto.kunde + " " + u + " → Fehler " + e); }
       }
     }
@@ -153,16 +161,15 @@ function tfSessionCookie(res) {
   if (!sc) return null;
   if (!Array.isArray(sc)) sc = [sc];
   const paare = sc.map(c => String(c).split(";")[0].trim()).filter(Boolean);
-  if (!paare.some(p => p.indexOf("tf-session") === 0)) return null;
-  return paare.join("; ");
+  return paare.length ? paare.join("; ") : null;
 }
 
-function tfLadeSchichten(cookie, von, bis) {
+function tfLadeSchichten(kopf, von, bis) {
   const fmt = d => Utilities.formatDate(d, "Europe/Berlin", "yyyy-MM-dd");
   const res = UrlFetchApp.fetch(TF_API + "/cpanel/shifts", {
     method: "post", contentType: "application/json",
     payload: JSON.stringify({ rangeStartAt: fmt(von), rangeEndAt: fmt(bis) }),
-    headers: { cookie: cookie, accept: "application/json" },
+    headers: kopf,
     muteHttpExceptions: true
   });
   if (res.getResponseCode() >= 400) throw new Error("Schichten-Abruf: HTTP " + res.getResponseCode());

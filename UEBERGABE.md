@@ -104,6 +104,8 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   Unternehmerkasse: bei HDP-Fahrten keine zweite Provision (schon im Netto).
   In der Fahrerkasse heißt das Umsatzfeld bei HDP „Bolt netto (ca.)“ statt „TaxiFusion“.
 - **Regel-Vorlagen:** Liegt der Umsatz unter der niedrigsten Stufe, gilt die niedrigste Stufe (z. B. „MW Schicht 45-250“ unter 4.000 € → 40), nicht mehr pauschal 50.
+- **TaxiFusion-Login (seit 12/2026):** POST `api.app.taxifusion.de/login` mit `{username, password}` → JSON `{token}`, danach `Authorization: Bearer`.
+  Kein `tf-session`-Cookie mehr (alte Skripte scheitern daran). Fehlersuche: `tfLoginTest()` in taxifusion_import.gs.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
 ## Offene Fragen an den GF
