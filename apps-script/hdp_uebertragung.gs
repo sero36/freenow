@@ -255,7 +255,7 @@ function hdpErgaenzen(s, id, z) {
     const c = b.ctr.filter(x => HDP_ZUSATZ_LABELS[k].indexOf(x.label) >= 0 && x.typ !== "hidden")[0];
     if (!c) return;
     if (!leer(c.wert)) { schonDa.push(k); return; }
-    daten[c.name] = String(z[k]); gesetzt.push(k);
+    daten[c.name] = String(z[k]).slice(0, 80); gesetzt.push(k); // lange Texte (z. B. Behörde) könnten das Speichern ablehnen
   });
   if (!gesetzt.length) return schonDa.length ? "Zusatzangaben waren im Portal schon eingetragen" : "Zusatzangaben: keine passenden Felder gefunden";
   const csrf = (b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).wert || "";
@@ -312,6 +312,8 @@ function hdpEntity(t) { return String(t || "").replace(/&amp;/g, "&").replace(/&
 /** Fehlermeldung aus der HDP-Seite herauslesen (Flash-Meldung). */
 function hdpMeldung(html) {
   const s = String(html || "");
+  const t = s.match(/(?:showToast|toast|flash|notify|alert)\w*\(\s*["'`]([^"'`]{3,200})["'`]/i);
+  if (t) return hdpEntity(t[1]).trim().slice(0, 160);
   const m = s.match(/<div[^>]*class=["'][^"']*(?:alert|flash|error|danger|toast)[^"']*["'][^>]*>([\s\S]{0,600}?)<\/div>/i);
   if (!m) return "";
   return hdpEntity(m[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 160);
