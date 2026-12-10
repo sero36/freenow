@@ -264,7 +264,15 @@ function hdpErgaenzen(s, id, z) {
   const ziel = b.aktion || b.url;
   const r = s.holen(ziel, { method: "post", payload: daten, referer: HDP_BASIS + b.url, ohneWeiter: true,
     headers: Object.assign({ "Origin": HDP_BASIS }, csrf ? { "X-CSRFToken": csrf } : {}) });
-  if (r.code >= 300 && r.code < 400 && !/\/bearbeiten\b|\/login\b/i.test(r.ziel || "")) return "Zusatzangaben eingetragen (" + gesetzt.length + " Felder)";
+  if (r.code >= 300 && r.code < 400 && !/\/login\b/i.test(r.ziel || "")) {
+    // Gegenprobe: Seite neu laden und nachsehen, ob die Werte wirklich gespeichert sind (ein Redirect allein beweist das nicht)
+    const nach = hdpBearbeitenLesen(s, id); let ok = 0; const fehlend = [];
+    gesetzt.forEach(k => { const c = nach.ctr.filter(x => HDP_ZUSATZ_LABELS[k].indexOf(x.label) >= 0 && x.typ !== "hidden")[0];
+      if (c && !leer(c.wert)) ok++; else fehlend.push(k); });
+    if (ok === gesetzt.length) return "Zusatzangaben eingetragen und geprüft (" + ok + " Felder)";
+    const fl = s.holen(r.ziel || b.url); const mm = hdpMeldung(fl.text);
+    throw new Error("HDP hat die Zusatzangaben nicht übernommen (nach dem Speichern leer: " + fehlend.join(", ") + ")" + (mm ? " – Meldung: " + mm : "") + " [Weiterleitung nach " + String(r.ziel || "").replace(HDP_BASIS, "") + "]");
+  }
   const m = hdpMeldung(r.text);
   throw new Error("HDP hat die Zusatzangaben nicht gespeichert (" + r.code + ")" + (m ? ": " + m : ""));
 }
