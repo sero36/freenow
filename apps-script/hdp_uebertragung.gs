@@ -182,6 +182,10 @@ function hdpAnlegen(s, f) {
   const daten = {};
   HDP_FELDER.forEach(k => { if (f[k] != null && String(f[k]) !== "") daten[k] = String(f[k]); });
   if (!daten.land) daten.land = "Deutschland";
+  // „Befristung“: Wert der Auswahl über ihre Beschriftung bestimmen (nicht blind „1“/„0“ annehmen)
+  try { const sm = String(form.text).match(/<select[^>]*name=["']befristet["'][^>]*>([\s\S]*?)<\/select>/i);
+    if (sm && (f.befristet === "1" || f.befristet === "0")) { const ore = /<option([^>]*)>([\s\S]*?)(?=<\/option>|<option|$)/gi; let om;
+      while ((om = ore.exec(sm[1]))) { if (hdpLabelNorm(om[2]) === (f.befristet === "1" ? "befristet" : "unbefristet")) { daten.befristet = hdpEntity((om[1].match(/\bvalue=["']([^"']*)["']/i) || [])[1] || daten.befristet); break; } } } } catch (e) { }
   if (form.csrf) daten.csrf_token = form.csrf;
   daten.action = "speichern";
   const r = s.holen(HDP_NEU_PFAD, { method: "post", payload: daten, referer: HDP_BASIS + HDP_NEU_PFAD, ohneWeiter: true,
@@ -231,11 +235,13 @@ function hdpBearbeitenLesen(s, id) {
     if (tag === "input") wert = hdpEntity((attr.match(/\bvalue=["']([^"']*)["']/i) || [])[1] || "");
     else if (tag === "textarea") { const t = form.slice(cre.lastIndex).match(/^([\s\S]*?)<\/textarea>/i); wert = t ? hdpEntity(t[1]).trim() : ""; }
     else { const blk = (form.slice(cre.lastIndex).match(/^([\s\S]*?)<\/select>/i) || [, ""])[1]; const opts = blk.match(/<option[^>]*>/gi) || [];
-      const sel = opts.filter(o => /\bselected\b/i.test(o))[0] || opts[0] || ""; wert = hdpEntity((sel.match(/\bvalue=["']([^"']*)["']/i) || [])[1] || ""); }
+      const sel = opts.filter(o => /\bselected\b/i.test(o))[0] || opts[0] || ""; wert = hdpEntity((sel.match(/\bvalue=["']([^"']*)["']/i) || [])[1] || "");
+      var optListe = []; const ore = /<option([^>]*)>([\s\S]*?)(?=<\/option>|<option|$)/gi; let om;
+      while ((om = ore.exec(blk))) optListe.push({ wert: hdpEntity((om[1].match(/\bvalue=["']([^"']*)["']/i) || [])[1] || ""), text: hdpLabelNorm(om[2]) }); }
     const checked = /\bchecked\b/i.test(attr);
     let lab = ""; if (idA) { const l = labels.filter(x => x.forId === idA)[0]; if (l) lab = l.text; }
     if (!lab) { const vor = labels.filter(x => x.pos < pos); if (vor.length) lab = vor[vor.length - 1].text; }
-    ctr.push({ name: name, typ: typ, wert: wert, checked: checked, label: lab, pos: pos });
+    ctr.push({ name: name, typ: typ, wert: wert, checked: checked, label: lab, pos: pos, opts: tag === "select" ? optListe : null });
   }
   return { url: url, aktion: aktion, ctr: ctr, html: html };
 }
@@ -257,6 +263,16 @@ function hdpErgaenzen(s, id, z) {
     if (!leer(c.wert)) { schonDa.push(k); return; }
     daten[c.name] = String(z[k]).slice(0, 80); gesetzt.push(k); // lange Texte (z. B. Behörde) könnten das Speichern ablehnen
   });
+  // Befristung: die App ist hier maßgeblich (wird auch überschrieben). Wert über die BESCHRIFTUNG der Auswahl wählen („Befristet“ / „Unbefristet“)
+  const bef = b.ctr.filter(x => x.name === "befristet")[0], befBis = b.ctr.filter(x => x.name === "befristet_bis")[0];
+  const befZiel = []; // {name, wert} zur Gegenprobe
+  if (bef && (z.befristet === "1" || z.befristet === "0")) {
+    let wunsch = bef.opts && bef.opts.filter(o => o.text === (z.befristet === "1" ? "befristet" : "unbefristet"))[0];
+    const wV = wunsch ? wunsch.wert : z.befristet;
+    if (String(bef.wert) !== String(wV)) { daten[bef.name] = wV; gesetzt.push("befristet"); }
+    befZiel.push({ name: bef.name, wert: wV });
+    if (befBis) { const bis = z.befristet === "1" ? String(z.befristet_bis || "") : ""; if (String(befBis.wert) !== bis && !(leer(befBis.wert) && !bis)) { daten[befBis.name] = bis; gesetzt.push("befristet_bis"); } befZiel.push({ name: befBis.name, wert: bis }); }
+  }
   if (!gesetzt.length) return schonDa.length ? "Zusatzangaben waren im Portal schon eingetragen" : "Zusatzangaben: keine passenden Felder gefunden";
   const csrf = (b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).wert || "";
   if (csrf && !daten[(b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).name]) daten[(b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).name] = csrf;
@@ -267,7 +283,10 @@ function hdpErgaenzen(s, id, z) {
   if (r.code >= 300 && r.code < 400 && !/\/login\b/i.test(r.ziel || "")) {
     // Gegenprobe: Seite neu laden und nachsehen, ob die Werte wirklich gespeichert sind (ein Redirect allein beweist das nicht)
     const nach = hdpBearbeitenLesen(s, id); let ok = 0; const fehlend = [];
-    gesetzt.forEach(k => { const c = nach.ctr.filter(x => HDP_ZUSATZ_LABELS[k].indexOf(x.label) >= 0 && x.typ !== "hidden")[0];
+    gesetzt.forEach(k => {
+      if (k === "befristet" || k === "befristet_bis") { const bz = befZiel.filter(x => x.name === k)[0]; const c = bz && nach.ctr.filter(x => x.name === bz.name)[0];
+        if (c && String(c.wert) === String(bz.wert)) ok++; else fehlend.push(k); return; }
+      const c = nach.ctr.filter(x => HDP_ZUSATZ_LABELS[k].indexOf(x.label) >= 0 && x.typ !== "hidden")[0];
       if (c && !leer(c.wert)) ok++; else fehlend.push(k); });
     if (ok === gesetzt.length) return "Zusatzangaben eingetragen und geprüft (" + ok + " Felder)";
     const fl = s.holen(r.ziel || b.url); const mm = hdpMeldung(fl.text);
@@ -298,6 +317,7 @@ function hdpBearbeitenTest() {
   const b = hdpBearbeitenLesen(s, id);
   Logger.log("Seite: " + b.url + " → Formularziel: " + b.aktion);
   b.ctr.forEach(c => { if (c.typ !== "hidden") Logger.log("• " + (c.label || "?") + " | name=" + c.name + " | " + c.typ + " | Wert: " + (c.wert ? "ja" : "leer")); });
+  b.ctr.forEach(c => { if (c.opts && /befristet|vertragsart|status/.test(c.name)) Logger.log("Auswahl " + c.name + ": " + c.opts.map(o => o.wert + "=" + o.text).join(", ") + " (aktuell " + c.wert + ")"); });
   Object.keys(HDP_ZUSATZ_LABELS).forEach(k => { const c = b.ctr.filter(x => HDP_ZUSATZ_LABELS[k].indexOf(x.label) >= 0 && x.typ !== "hidden")[0]; Logger.log((c ? "✓ " : "✗ ") + k + (c ? " → " + c.name : " – kein Feld mit dieser Beschriftung")); });
 }
 
