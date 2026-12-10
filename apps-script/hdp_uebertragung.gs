@@ -283,12 +283,15 @@ function hdpErgaenzen(s, id, z) {
   if (r.code >= 300 && r.code < 400 && !/\/login\b/i.test(r.ziel || "")) {
     // Gegenprobe: Seite neu laden und nachsehen, ob die Werte wirklich gespeichert sind (ein Redirect allein beweist das nicht)
     const nach = hdpBearbeitenLesen(s, id); let ok = 0; const fehlend = [];
+    let befOffen = false;
     gesetzt.forEach(k => {
       if (k === "befristet" || k === "befristet_bis") { const bz = befZiel.filter(x => x.name === k)[0]; const c = bz && nach.ctr.filter(x => x.name === bz.name)[0];
-        if (c && String(c.wert) === String(bz.wert)) ok++; else fehlend.push(k); return; }
+        if (c && String(c.wert) === String(bz.wert)) ok++; else befOffen = true; return; } // Befristung: das HDP-Portal übernimmt sie nicht zuverlässig – getrennt melden
       const c = nach.ctr.filter(x => HDP_ZUSATZ_LABELS[k].indexOf(x.label) >= 0 && x.typ !== "hidden")[0];
       if (c && !leer(c.wert)) ok++; else fehlend.push(k); });
-    if (ok === gesetzt.length) return "Zusatzangaben eingetragen und geprüft (" + ok + " Felder)";
+    const BEF_HINWEIS = "Befristung vom Portal nicht übernommen – bitte im Portal von Hand auf „Befristet“ stellen";
+    const echt = gesetzt.filter(k => k !== "befristet" && k !== "befristet_bis").length;
+    if (!fehlend.length) { if (echt === 0 && befOffen) return BEF_HINWEIS; return "Zusatzangaben eingetragen und geprüft (" + echt + " Felder)" + (befOffen ? " · " + BEF_HINWEIS : ""); }
     const fl = s.holen(r.ziel || b.url); const mm = hdpMeldung(fl.text);
     throw new Error("HDP hat die Zusatzangaben nicht übernommen (nach dem Speichern leer: " + fehlend.join(", ") + ")" + (mm ? " – Meldung: " + mm : "") + " [Weiterleitung nach " + String(r.ziel || "").replace(HDP_BASIS, "") + "]");
   }
