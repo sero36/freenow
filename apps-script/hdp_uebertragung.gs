@@ -67,7 +67,16 @@ function hdpAuftraegePruefen() {
       else {
         try {
           if (!sitzung && !loginFehler) { try { sitzung = hdpAnmelden(); } catch (e) { loginFehler = hdpText(e); } }
-          erg = loginFehler ? { status: "fehler", meldung: loginFehler } : hdpAnlegen(sitzung, auftrag.felder);
+          if (loginFehler) erg = { status: "fehler", meldung: loginFehler };
+          else if (auftrag.hdpId) erg = { status: "angelegt", hdpId: String(auftrag.hdpId), meldung: "" }; // schon im Portal: nur Zusatzangaben nachtragen
+          else erg = hdpAnlegen(sitzung, auftrag.felder);
+          // Zusatzangaben (Seite „Mitarbeiter bearbeiten“) nachtragen – ein Fehler hier ändert den Status nicht
+          if (!loginFehler && (erg.status === "angelegt" || erg.status === "vorhanden") && auftrag.ergaenzung && Object.keys(auftrag.ergaenzung).length) {
+            try {
+              const id = erg.hdpId || hdpIdSuchen(sitzung, auftrag.felder);
+              if (id) { erg.hdpId = id; const z = hdpErgaenzen(sitzung, id, auftrag.ergaenzung); erg.meldung = (erg.meldung ? erg.meldung + " · " : "") + z; }
+            } catch (e2) { erg.meldung = (erg.meldung ? erg.meldung + " · " : "") + "Zusatzangaben nicht eingetragen: " + hdpText(e2); }
+          }
         } catch (e) { erg = { status: "fehler", meldung: hdpText(e) }; }
       }
       const aus = { empId: auftrag && auftrag.empId || "", auftrag: auftrag && auftrag.auftrag || "", status: erg.status,
@@ -186,6 +195,102 @@ function hdpAnlegen(s, f) {
   }
   const m = hdpMeldung(r.text);
   return { status: "fehler", meldung: "HDP hat nicht gespeichert (" + r.code + ")" + (m ? ": " + m : "") };
+}
+
+/* ------------------------------------------------------------------ */
+// Zusatzangaben: Seite /zentrale/mitarbeiter/<Nr>/bearbeiten (Steuer & SV, Bank, Führerschein, P-Schein)
+// Zuordnung über die BESCHRIFTUNG der Felder (so sind die internen Feldnamen egal). Vorhandene Werte werden NICHT überschrieben,
+// das Portal-Wort „None“ in leeren Feldern wird beim Speichern zu leer.
+var HDP_ZUSATZ_LABELS = {
+  steuer_id: ["steuerid"], sv_nummer: ["svnummer", "sozialversicherungsnummer"], krankenkasse: ["krankenkasse"], kk_nr: ["kknr", "krankenkassennr"],
+  kontoinhaber: ["kontoinhaber"], iban: ["iban"], bic: ["bic"], bank: ["bank"],
+  fs_nr: ["fsnr", "fuhrerscheinnr"], klassen: ["klassen"], fs_ausgestellt: ["ausgestellt"], fs_gueltig: ["gultigbis"],
+  pschein_nr: ["pscheinnr"], pschein_behoerde: ["pscheinbehorde"], pschein_von: ["pscheinvon"], pschein_bis: ["pscheinbis"]
+};
+function hdpLabelNorm(t) { return hdpNorm(hdpEntity(String(t || "").replace(/<[^>]+>/g, " "))).replace(/[^a-z0-9]/g, ""); }
+
+/** Liest die Bearbeiten-Seite: Liste der Steuerelemente (name, typ, wert, beschriftung) + Formularziel. */
+function hdpBearbeitenLesen(s, id) {
+  const url = "/zentrale/mitarbeiter/" + id + "/bearbeiten";
+  const r = s.holen(url);
+  if (r.code !== 200 || /\/login\b/i.test(r.url)) throw new Error("Seite „Mitarbeiter bearbeiten“ nicht erreichbar (" + r.code + ")");
+  const html = r.text;
+  const formen = html.match(/<form[\s\S]*?<\/form>/gi) || [html];
+  const form = formen.sort((a, b) => b.length - a.length)[0];
+  const aktion = ((form.match(/<form[^>]*\baction=["']([^"']*)["']/i) || [])[1]) || url;
+  const labels = []; // {pos, forId, text}
+  let m; const lre = /<label([^>]*)>([\s\S]*?)<\/label>/gi;
+  while ((m = lre.exec(form))) labels.push({ pos: m.index, forId: (m[1].match(/\bfor=["']([^"']+)["']/i) || [])[1] || "", text: hdpLabelNorm(m[2]) });
+  const ctr = []; const cre = /<(input|select|textarea)\b([^>]*)>/gi;
+  while ((m = cre.exec(form))) {
+    const tag = m[1].toLowerCase(), attr = m[2], pos = m.index;
+    const name = (attr.match(/\bname=["']([^"']+)["']/i) || [])[1]; if (!name) continue;
+    const typ = tag === "input" ? ((attr.match(/\btype=["']([^"']+)["']/i) || [])[1] || "text").toLowerCase() : tag;
+    const idA = (attr.match(/\bid=["']([^"']+)["']/i) || [])[1] || "";
+    let wert = "";
+    if (tag === "input") wert = hdpEntity((attr.match(/\bvalue=["']([^"']*)["']/i) || [])[1] || "");
+    else if (tag === "textarea") { const t = form.slice(cre.lastIndex).match(/^([\s\S]*?)<\/textarea>/i); wert = t ? hdpEntity(t[1]).trim() : ""; }
+    else { const blk = (form.slice(cre.lastIndex).match(/^([\s\S]*?)<\/select>/i) || [, ""])[1]; const opts = blk.match(/<option[^>]*>/gi) || [];
+      const sel = opts.filter(o => /\bselected\b/i.test(o))[0] || opts[0] || ""; wert = hdpEntity((sel.match(/\bvalue=["']([^"']*)["']/i) || [])[1] || ""); }
+    const checked = /\bchecked\b/i.test(attr);
+    let lab = ""; if (idA) { const l = labels.filter(x => x.forId === idA)[0]; if (l) lab = l.text; }
+    if (!lab) { const vor = labels.filter(x => x.pos < pos); if (vor.length) lab = vor[vor.length - 1].text; }
+    ctr.push({ name: name, typ: typ, wert: wert, checked: checked, label: lab, pos: pos });
+  }
+  return { url: url, aktion: aktion, ctr: ctr, html: html };
+}
+
+/** Trägt die Zusatzangaben ein. Gibt eine kurze Meldung zurück. */
+function hdpErgaenzen(s, id, z) {
+  const b = hdpBearbeitenLesen(s, id);
+  const daten = {}; const gesetzt = []; const schonDa = [];
+  const leer = (v) => { const t = String(v == null ? "" : v).trim(); return !t || /^none$/i.test(t); };
+  b.ctr.forEach(c => {
+    if (c.typ === "submit" || c.typ === "button" || c.typ === "file" || c.typ === "image") return;
+    if ((c.typ === "checkbox" || c.typ === "radio") && !c.checked) return;
+    daten[c.name] = leer(c.wert) ? "" : c.wert;
+  });
+  Object.keys(HDP_ZUSATZ_LABELS).forEach(k => {
+    if (z[k] == null || String(z[k]).trim() === "") return;
+    const c = b.ctr.filter(x => HDP_ZUSATZ_LABELS[k].indexOf(x.label) >= 0 && x.typ !== "hidden")[0];
+    if (!c) return;
+    if (!leer(c.wert)) { schonDa.push(k); return; }
+    daten[c.name] = String(z[k]); gesetzt.push(k);
+  });
+  if (!gesetzt.length) return schonDa.length ? "Zusatzangaben waren im Portal schon eingetragen" : "Zusatzangaben: keine passenden Felder gefunden";
+  const csrf = (b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).wert || "";
+  if (csrf && !daten[(b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).name]) daten[(b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).name] = csrf;
+  if (!daten.action) daten.action = "speichern";
+  const ziel = b.aktion || b.url;
+  const r = s.holen(ziel, { method: "post", payload: daten, referer: HDP_BASIS + b.url, ohneWeiter: true,
+    headers: Object.assign({ "Origin": HDP_BASIS }, csrf ? { "X-CSRFToken": csrf } : {}) });
+  if (r.code >= 300 && r.code < 400 && !/\/bearbeiten\b|\/login\b/i.test(r.ziel || "")) return "Zusatzangaben eingetragen (" + gesetzt.length + " Felder)";
+  const m = hdpMeldung(r.text);
+  throw new Error("HDP hat die Zusatzangaben nicht gespeichert (" + r.code + ")" + (m ? ": " + m : ""));
+}
+
+/** Sucht die HDP-Nummer eines Mitarbeiters in der Liste (für Fälle „war schon vorhanden“). */
+function hdpIdSuchen(s, f) {
+  const liste = s.holen("/zentrale/mitarbeiter/");
+  if (liste.code !== 200) return "";
+  const zeilen = String(liste.text).split(/<tr\b/i);
+  for (const z of zeilen) {
+    const t = hdpNorm(hdpEntity(z.replace(/<[^>]+>/g, " ")));
+    if (t.indexOf(hdpNorm(f.vorname)) >= 0 && t.indexOf(hdpNorm(f.nachname)) >= 0) { const m = z.match(/\/zentrale\/mitarbeiter\/(\d+)/); if (m) return m[1]; }
+  }
+  return "";
+}
+
+/** NUR LESEN: zeigt, welche Felder die Seite „Mitarbeiter bearbeiten“ hat und welche davon das Skript füllen würde. */
+function hdpBearbeitenTest() {
+  const s = hdpAnmelden();
+  const liste = s.holen("/zentrale/mitarbeiter/");
+  const id = ((String(liste.text).match(/\/zentrale\/mitarbeiter\/(\d+)/) || [])[1]) || "";
+  if (!id) throw new Error("Kein Mitarbeiter in der HDP-Liste gefunden");
+  const b = hdpBearbeitenLesen(s, id);
+  Logger.log("Seite: " + b.url + " → Formularziel: " + b.aktion);
+  b.ctr.forEach(c => { if (c.typ !== "hidden") Logger.log("• " + (c.label || "?") + " | name=" + c.name + " | " + c.typ + " | Wert: " + (c.wert ? "ja" : "leer")); });
+  Object.keys(HDP_ZUSATZ_LABELS).forEach(k => { const c = b.ctr.filter(x => HDP_ZUSATZ_LABELS[k].indexOf(x.label) >= 0 && x.typ !== "hidden")[0]; Logger.log((c ? "✓ " : "✗ ") + k + (c ? " → " + c.name : " – kein Feld mit dieser Beschriftung")); });
 }
 
 function hdpNorm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/\s+/g, " ").trim(); }

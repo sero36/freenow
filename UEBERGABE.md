@@ -118,6 +118,10 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   (eigenes Projekt „HDP Übertragung“, alle 5 Min., Login mit Script-Eigenschaften `HDP_WEB_USER`/`HDP_WEB_PW`, POST an
   `/zentrale/mitarbeiter/neu` mit `action=speichern`, prüft vorher auf Doppelte) → Datei wird zu „Flottencockpit HDP-Ergebnis“ (nur Status)
   → App-Regel liest sie, setzt `emp.hdp` (wartet/angelegt/vorhanden/fehler) und löscht die Datei. Keine Dokumente/PDFs, den Vertrag erstellt HDP.
+  **Zusatzangaben:** Auftrag enthält `ergaenzung` (Steuer-ID, SV, Krankenkasse, IBAN, Führerschein, P-Schein) und ggf. `hdpId`; das Skript trägt sie danach
+  auf `/zentrale/mitarbeiter/<Nr>/bearbeiten` ein (Zuordnung über Feld-BESCHRIFTUNG, vorhandene Werte werden nicht überschrieben, „None“ → leer). `hdpBearbeitenTest` (nur lesen) zeigt die Felder.
+  Offen: Dokument-Upload (`/zentrale/mitarbeiter/<Nr>/dokumente`, Sammel-PDF → „Sonstige Unterlagen“) – braucht die Upload-Anfrage (cURL ohne Cookies) vom GF.
+  HeimDrive-Portal (http://45.84.199.254:8000, Mitarbeiter → Einstellen, 4 Schritte): noch nicht angebunden, Schritte 2–4 + Speicher-Anfrage fehlen.
 - **Dateispeicher (Assets) max. 1 GB / 5000 Dateien.** Seite „Speicher“ (Mehr → Daten): Belegung, Größte, „Gehört zu nichts“
   (keine Akte/kein Datensatz/kein App-Quelltext verweist darauf, älter als 2 Std.), „Doppelt“ (gleiche Größe+Typ → SHA-256 des Inhalts,
   Prüfsummen in localStorage `pv.sp.hash`; Zusammenführen stellt alle Verweise auf die älteste Datei um, löscht dann die Kopien),
