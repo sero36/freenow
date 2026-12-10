@@ -121,6 +121,10 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   **Zusatzangaben:** Auftrag enthält `ergaenzung` (Steuer-ID, SV, Krankenkasse, IBAN, Führerschein, P-Schein) und ggf. `hdpId`; das Skript trägt sie danach
   auf `/zentrale/mitarbeiter/<Nr>/bearbeiten` ein (Zuordnung über Feld-BESCHRIFTUNG, vorhandene Werte werden nicht überschrieben, „None“ → leer). `hdpBearbeitenTest` (nur lesen) zeigt die Felder.
   Offen: Dokument-Upload (`/zentrale/mitarbeiter/<Nr>/dokumente`, Sammel-PDF → „Sonstige Unterlagen“) – braucht die Upload-Anfrage (cURL ohne Cookies) vom GF.
+  **Bekannter Portal-Fehler (HDP):** Die Befristung (`befristet`/`befristet_bis`) wird vom Portal nicht übernommen (auch der Browser-Klick auf „Speichern“ springt auf „Unbefristet" zurück;
+  JS-Fehler auf der Bearbeiten-Seite, Zeile ~2524 `addEventListener` von null). Das Skript meldet das getrennt („Befristung vom Portal nicht übernommen"). HDP informieren, bis dahin von Hand setzen.
+  Außerdem: Behörde (P-Schein) wird auf 80 Zeichen gekürzt – ein langer Text ließ das ganze Speichern still scheitern.
+  Dokument-Upload: bewusst zurückgestellt (GF, 10.12.).
   HeimDrive-Portal (http://45.84.199.254:8000, Mitarbeiter → Einstellen, 4 Schritte): noch nicht angebunden, Schritte 2–4 + Speicher-Anfrage fehlen.
 - **Dateispeicher (Assets) max. 1 GB / 5000 Dateien.** Seite „Speicher“ (Mehr → Daten): Belegung, Größte, „Gehört zu nichts“
   (keine Akte/kein Datensatz/kein App-Quelltext verweist darauf, älter als 2 Std.), „Doppelt“ (gleiche Größe+Typ → SHA-256 des Inhalts,
