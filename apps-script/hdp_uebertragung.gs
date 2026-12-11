@@ -74,7 +74,7 @@ function hdpAuftraegePruefen() {
           if (!loginFehler && (erg.status === "angelegt" || erg.status === "vorhanden") && auftrag.ergaenzung && Object.keys(auftrag.ergaenzung).length) {
             try {
               const id = erg.hdpId || hdpIdSuchen(sitzung, auftrag.felder);
-              if (id) { erg.hdpId = id; const z = hdpErgaenzen(sitzung, id, auftrag.ergaenzung); erg.meldung = (erg.meldung ? erg.meldung + " · " : "") + z; }
+              if (id) { erg.hdpId = id; const z = hdpErgaenzen(sitzung, id, auftrag.ergaenzung, auftrag.felder); erg.meldung = (erg.meldung ? erg.meldung + " · " : "") + z; }
             } catch (e2) { erg.meldung = (erg.meldung ? erg.meldung + " · " : "") + "Zusatzangaben nicht eingetragen: " + hdpText(e2); }
           }
         } catch (e) { erg = { status: "fehler", meldung: hdpText(e) }; }
@@ -247,8 +247,13 @@ function hdpBearbeitenLesen(s, id) {
 }
 
 /** Trägt die Zusatzangaben ein. Gibt eine kurze Meldung zurück. */
-function hdpErgaenzen(s, id, z) {
+function hdpErgaenzen(s, id, z, f) {
   const b = hdpBearbeitenLesen(s, id);
+  // Sicherung: nur schreiben, wenn auf der Seite wirklich dieser Mitarbeiter steht (Vor- und Nachname müssen übereinstimmen)
+  if (f) {
+    const wertVon = (n) => ((b.ctr.filter(x => x.name === n)[0]) || {}).wert || "";
+    if (hdpNorm(wertVon("vorname")) !== hdpNorm(f.vorname) || hdpNorm(wertVon("nachname")) !== hdpNorm(f.nachname)) throw new Error("HDP-Nr. " + id + " gehört zu " + wertVon("vorname") + " " + wertVon("nachname") + " – nichts geschrieben");
+  }
   const daten = {}; const gesetzt = []; const schonDa = [];
   const leer = (v) => { const t = String(v == null ? "" : v).trim(); return !t || /^none$/i.test(t); };
   b.ctr.forEach(c => {
@@ -306,12 +311,21 @@ function hdpErgaenzen(s, id, z) {
 function hdpIdSuchen(s, f) {
   const liste = s.holen("/zentrale/mitarbeiter/");
   if (liste.code !== 200) return "";
-  const zeilen = String(liste.text).split(/<tr\b/i);
-  for (const z of zeilen) {
-    const t = hdpNorm(hdpEntity(z.replace(/<[^>]+>/g, " ")));
-    if (t.indexOf(hdpNorm(f.vorname)) >= 0 && t.indexOf(hdpNorm(f.nachname)) >= 0) { const m = z.match(/\/zentrale\/mitarbeiter\/(\d+)/); if (m) return m[1]; }
+  const html = String(liste.text);
+  const vn = hdpNorm(f.vorname), nn = hdpNorm(f.nachname);
+  // Jede Mitarbeiter-Nummer mit dem Text bis zum nächsten anderen Mitarbeiter-Link prüfen (unabhängig davon, ob die Liste Tabelle oder Karten ist)
+  const treffer = []; const re = /\/zentrale\/mitarbeiter\/(\d+)/g; const pos = []; let m;
+  while ((m = re.exec(html))) pos.push({ id: m[1], p: m.index });
+  for (let i = 0; i < pos.length; i++) {
+    if (treffer.indexOf(pos[i].id) >= 0) continue;
+    let e = i + 1; while (e < pos.length && pos[e].id === pos[i].id) e++;
+    const ende = e < pos.length ? pos[e].p : Math.min(html.length, pos[i].p + 3000);
+    const t = hdpNorm(hdpEntity(html.slice(pos[i].p, ende).replace(/<[^>]+>/g, " ")));
+    if (t.indexOf(vn) >= 0 && t.indexOf(nn) >= 0) treffer.push(pos[i].id);
   }
-  return "";
+  // Mehrere Treffer (doppelter Name): die höchste, also neueste Nummer; hdpErgaenzen prüft den Namen zusätzlich auf der Seite selbst
+  treffer.sort((a, b) => Number(b) - Number(a));
+  return treffer[0] || "";
 }
 
 /** NUR LESEN: zeigt, welche Felder die Seite „Mitarbeiter bearbeiten“ hat und welche davon das Skript füllen würde. */
