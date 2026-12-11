@@ -313,19 +313,29 @@ function hdpIdSuchen(s, f) {
   if (liste.code !== 200) return "";
   const html = String(liste.text);
   const vn = hdpNorm(f.vorname), nn = hdpNorm(f.nachname);
-  // Jede Mitarbeiter-Nummer mit dem Text bis zum nächsten anderen Mitarbeiter-Link prüfen (unabhängig davon, ob die Liste Tabelle oder Karten ist)
-  const treffer = []; const re = /\/zentrale\/mitarbeiter\/(\d+)/g; const pos = []; let m;
+  const txt = (a, b) => hdpNorm(hdpEntity(html.slice(a, b).replace(/<[^>]+>/g, " ")));
+  const re = /\/zentrale\/mitarbeiter\/(\d+)/g; const pos = []; let m;
   while ((m = re.exec(html))) pos.push({ id: m[1], p: m.index });
-  for (let i = 0; i < pos.length; i++) {
-    if (treffer.indexOf(pos[i].id) >= 0) continue;
-    let e = i + 1; while (e < pos.length && pos[e].id === pos[i].id) e++;
-    const ende = e < pos.length ? pos[e].p : Math.min(html.length, pos[i].p + 3000);
-    const t = hdpNorm(hdpEntity(html.slice(pos[i].p, ende).replace(/<[^>]+>/g, " ")));
-    if (t.indexOf(vn) >= 0 && t.indexOf(nn) >= 0) treffer.push(pos[i].id);
-  }
-  // Mehrere Treffer (doppelter Name): die höchste, also neueste Nummer; hdpErgaenzen prüft den Namen zusätzlich auf der Seite selbst
-  treffer.sort((a, b) => Number(b) - Number(a));
-  return treffer[0] || "";
+  // Links gleicher Nummer zu Gruppen zusammenfassen (Ansehen / Bearbeiten / Ordner)
+  const grp = [];
+  pos.forEach(x => { const l = grp[grp.length - 1]; if (l && l.id === x.id) l.ende = x.p; else grp.push({ id: x.id, anf: x.p, ende: x.p }); });
+  // Kandidaten: der Name steht VOR oder NACH den Links der Nummer (je nach Aufbau der Liste) – hier kann ein Nachbar mitgetroffen werden
+  const kand = [];
+  grp.forEach((g, i) => {
+    const vorher = i ? grp[i - 1].ende : 0, nachher = i + 1 < grp.length ? grp[i + 1].anf : Math.min(html.length, g.ende + 3000);
+    const fenster = [txt(vorher, g.ende + 1), txt(g.anf, nachher)];
+    if (fenster.some(t => t.indexOf(vn) >= 0 && t.indexOf(nn) >= 0) && kand.indexOf(g.id) < 0) kand.push(g.id);
+  });
+  // Entscheidend ist der Name auf der Bearbeiten-Seite selbst; bei mehreren Treffern (doppelter Name) die höchste, neueste Nummer
+  kand.sort((a, b) => Number(b) - Number(a));
+  for (const id of kand) { try { if (hdpNameStimmt(hdpBearbeitenLesen(s, id), f)) return id; } catch (e) { } }
+  return "";
+}
+
+/** Prüft auf der Bearbeiten-Seite, ob Vor- und Nachname zum Auftrag passen. */
+function hdpNameStimmt(b, f) {
+  const wertVon = (n) => ((b.ctr.filter(x => x.name === n)[0]) || {}).wert || "";
+  return hdpNorm(wertVon("vorname")) === hdpNorm(f.vorname) && hdpNorm(wertVon("nachname")) === hdpNorm(f.nachname);
 }
 
 /** NUR LESEN: zeigt, welche Felder die Seite „Mitarbeiter bearbeiten“ hat und welche davon das Skript füllen würde. */
