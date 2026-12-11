@@ -256,13 +256,16 @@ function hdpErgaenzen(s, id, z) {
     if ((c.typ === "checkbox" || c.typ === "radio") && !c.checked) return;
     daten[c.name] = leer(c.wert) ? "" : c.wert;
   });
+  const diag = []; // Diagnose je Feld: App schickt (ja/nein) · Portal-Feld gefunden · Portal-Wert leer/gefüllt
   Object.keys(HDP_ZUSATZ_LABELS).forEach(k => {
-    if (z[k] == null || String(z[k]).trim() === "") return;
+    const hat = !(z[k] == null || String(z[k]).trim() === "");
+    if (!hat) { diag.push(k + ":App-leer"); return; }
     const c = b.ctr.filter(x => HDP_ZUSATZ_LABELS[k].indexOf(x.label) >= 0 && x.typ !== "hidden")[0];
-    if (!c) return;
-    if (!leer(c.wert)) { schonDa.push(k); return; }
-    daten[c.name] = String(z[k]).slice(0, 80); gesetzt.push(k); // lange Texte (z. B. Behörde) könnten das Speichern ablehnen
+    if (!c) { diag.push(k + ":kein-Feld"); return; }
+    if (!leer(c.wert)) { schonDa.push(k); diag.push(k + ":Portal-gefüllt(" + String(c.wert).length + "Z)"); return; }
+    daten[c.name] = String(z[k]).slice(0, 80); gesetzt.push(k); diag.push(k + ":setze"); // lange Texte (z. B. Behörde) könnten das Speichern ablehnen
   });
+  Logger.log("Zusatz-Diagnose: " + diag.join(" | "));
   // Befristung: die App ist hier maßgeblich (wird auch überschrieben). Wert über die BESCHRIFTUNG der Auswahl wählen („Befristet“ / „Unbefristet“)
   const bef = b.ctr.filter(x => x.name === "befristet")[0], befBis = b.ctr.filter(x => x.name === "befristet_bis")[0];
   const befZiel = []; // {name, wert} zur Gegenprobe
@@ -273,7 +276,7 @@ function hdpErgaenzen(s, id, z) {
     befZiel.push({ name: bef.name, wert: wV });
     if (befBis) { const bis = z.befristet === "1" ? String(z.befristet_bis || "") : ""; if (String(befBis.wert) !== bis && !(leer(befBis.wert) && !bis)) { daten[befBis.name] = bis; gesetzt.push("befristet_bis"); } befZiel.push({ name: befBis.name, wert: bis }); }
   }
-  if (!gesetzt.length) return schonDa.length ? "Zusatzangaben waren im Portal schon eingetragen" : "Zusatzangaben: keine passenden Felder gefunden";
+  if (!gesetzt.length) return (schonDa.length ? "Zusatzangaben waren im Portal schon eingetragen" : "Zusatzangaben: keine passenden Felder gefunden") + " [" + diag.join(" ") + "]";
   const csrf = (b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).wert || "";
   if (csrf && !daten[(b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).name]) daten[(b.ctr.filter(x => /csrf/i.test(x.name))[0] || {}).name] = csrf;
   if (!daten.action) daten.action = "speichern";
