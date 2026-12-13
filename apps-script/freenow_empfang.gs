@@ -30,7 +30,8 @@ function doPost(e) {
     const n = freenowSchreiben(body.csv, body.datei || "", body.monat, body.von, body.bis, body.firma);
     return antwort({ ok: true, zeilen: n, tab: FN_TAB });
   } catch (err) {
-    return antwort({ ok: false, fehler: String(err && err.message || err).slice(0, 300) });
+    // Schritt mitliefern, damit im GitHub-Protokoll sichtbar ist, WO es hakt
+    return antwort({ ok: false, fehler: String(err && err.message || err).slice(0, 300) + (err && err.schritt ? " [Schritt: " + err.schritt + "]" : "") });
   }
 }
 
@@ -101,17 +102,57 @@ function csvLesen(text, t) {
  */
 function fnZielTabelle() {
   const p = PropertiesService.getScriptProperties();
-  const oeffnen = id => { try { return SpreadsheetApp.openById(id); } catch (e) { return null; } };
-  let ss = p.getProperty("APP_TABELLE_ID") && oeffnen(p.getProperty("APP_TABELLE_ID"));
-  if (ss) return ss;
+  const id = p.getProperty("APP_TABELLE_ID");
+  if (id) {
+    // Gespeicherte Tabelle öffnen. Schlägt das fehl, NICHT stillschweigend eine neue anlegen
+    // (sonst würden Daten auf zwei Tabellen verteilt) – sondern den echten Grund melden.
+    try { return SpreadsheetApp.openById(id); }
+    catch (e) { const f = new Error("Tabelle 'Umsatzdaten App' nicht zugreifbar: " + (e && e.message || e)); f.schritt = "openById"; throw f; }
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    ss = p.getProperty("APP_TABELLE_ID") && oeffnen(p.getProperty("APP_TABELLE_ID"));
-    if (ss) return ss;
-    ss = SpreadsheetApp.create("Umsatzdaten App");
+    const id2 = p.getProperty("APP_TABELLE_ID");
+    if (id2) return SpreadsheetApp.openById(id2);
+    let ss;
+    try { ss = SpreadsheetApp.create("Umsatzdaten App"); }
+    catch (e) { const f = new Error("Neue Tabelle konnte nicht angelegt werden: " + (e && e.message || e)); f.schritt = "create"; throw f; }
     p.setProperty("APP_TABELLE_ID", ss.getId());
     Logger.log("Neue Tabelle 'Umsatzdaten App' angelegt: " + ss.getUrl());
     return ss;
   } finally { lock.releaseLock(); }
+}
+
+/**
+ * DIAGNOSE (manuell ausführen, wenn der FREENOW-Abruf "permission" meldet):
+ * Prüft Schritt für Schritt Zugriff auf die Tabelle und schreibt eine Testzelle.
+ * Ergebnis steht im Ausführungsprotokoll. Es werden keine Umsatzdaten verändert.
+ */
+function freenowDiagnose() {
+  const p = PropertiesService.getScriptProperties();
+  const id = p.getProperty("APP_TABELLE_ID");
+  Logger.log("Token vorhanden: " + !!p.getProperty("FREENOW_TOKEN"));
+  Logger.log("APP_TABELLE_ID gespeichert: " + (id ? id.slice(0, 6) + "…" : "NEIN"));
+  try { Logger.log("Aktiver Benutzer: " + (Session.getEffectiveUser().getEmail() || "(nicht lesbar)")); } catch (e) { Logger.log("Benutzer: " + e.message); }
+  if (id) {
+    try {
+      const ss = SpreadsheetApp.openById(id);
+      Logger.log("openById OK: " + ss.getName() + " | Tabs: " + ss.getSheets().map(s => s.getName()).join(", "));
+      try { Logger.log("Rechte: Eigentümer=" + (ss.getOwner() ? ss.getOwner().getEmail() : "?")); } catch (e) {}
+      const t = ss.getSheetByName("_diagnose") || ss.insertSheet("_diagnose");
+      t.getRange(1, 1).setValue("OK " + new Date().toISOString());
+      Logger.log("Schreiben OK (Tab _diagnose).");
+      ss.deleteSheet(t);
+      Logger.log("=> Tabelle ist lesbar und beschreibbar. Fehler kommt dann von der Web-App-Bereitstellung (neu bereitstellen).");
+    } catch (e) { Logger.log("FEHLER bei Tabelle: " + (e && e.message || e) + "\n=> Tabelle gelöscht/verschoben/Freigabe entzogen? Dann freenowTabelleNeu() ausführen oder APP_TABELLE_ID in Script-Eigenschaften korrigieren."); }
+  } else {
+    try { const ss = SpreadsheetApp.create("Umsatzdaten App Test"); Logger.log("Anlegen OK: " + ss.getUrl()); DriveApp.getFileById(ss.getId()).setTrashed(true); }
+    catch (e) { Logger.log("FEHLER beim Anlegen: " + (e && e.message || e) + "\n=> Berechtigungen für das Projekt neu erteilen (eine Funktion manuell ausführen und 'Zugriff prüfen' bestätigen)."); }
+  }
+}
+
+/** Nur nach Rücksprache: verwirft die gespeicherte Tabellen-ID, beim nächsten Abruf wird eine NEUE leere Tabelle angelegt. */
+function freenowTabelleNeu() {
+  PropertiesService.getScriptProperties().deleteProperty("APP_TABELLE_ID");
+  Logger.log("APP_TABELLE_ID gelöscht. Nächster Abruf legt 'Umsatzdaten App' neu an (alte Daten bleiben in der alten Tabelle).");
 }

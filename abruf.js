@@ -175,18 +175,41 @@ async function monatHerunterladen(page, von, bis, monatKey) {
   await anTabelleSenden(datei, csv, monatKey, ddmmyyyy(von), ddmmyyyy(bis));
 }
 
+const warte = ms => new Promise(r => setTimeout(r, ms));
+
 async function anTabelleSenden(datei, csv, monat, von, bis) {
   const url = env("SHEETS_WEBHOOK_URL");
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token: env("SHEETS_TOKEN"), quelle: "freenow", datei, csv, monat, von, bis, firma: process.env.FREENOW_FIRMA || "HeimDrive GmbH" }),
-    redirect: "follow",
-  });
-  const text = await res.text();
-  let antwort; try { antwort = JSON.parse(text); } catch (_) { antwort = { ok: false, fehler: text.slice(0, 300) }; }
-  if (!res.ok || !antwort.ok) throw new Error("Google-Tabelle hat abgelehnt: " + (antwort.fehler || res.status));
-  log("In Google-Tabelle geschrieben: " + antwort.zeilen + " Zeilen (Tab \"" + antwort.tab + "\").");
+  const VERSUCHE = 3;
+  let letzterFehler;
+  for (let v = 1; v <= VERSUCHE; v++) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: env("SHEETS_TOKEN"), quelle: "freenow", datei, csv, monat, von, bis, firma: process.env.FREENOW_FIRMA || "HeimDrive GmbH" }),
+        redirect: "follow",
+      });
+      const text = await res.text();
+      let antwort; try { antwort = JSON.parse(text); } catch (_) { antwort = { ok: false, fehler: text.slice(0, 300) }; }
+      if (!res.ok || !antwort.ok) {
+        const f = antwort.fehler || res.status;
+        // Token falsch / keine CSV: Wiederholen bringt nichts
+        if (/Token ungültig|Keine CSV/i.test(String(f))) { const e = new Error("Google-Tabelle hat abgelehnt: " + f); e.endgueltig = true; throw e; }
+        throw new Error("Google-Tabelle hat abgelehnt: " + f);
+      }
+      log("In Google-Tabelle geschrieben: " + antwort.zeilen + " Zeilen (Tab \"" + antwort.tab + "\").");
+      return;
+    } catch (e) {
+      letzterFehler = e;
+      if (e.endgueltig || v === VERSUCHE) break;
+      log("Senden fehlgeschlagen (Versuch " + v + "/" + VERSUCHE + "): " + e.message + " – neuer Versuch in " + (v * 20) + " s");
+      await warte(v * 20000);
+    }
+  }
+  if (/permission|Berechtigung|Zugriff/i.test(String(letzterFehler.message))) {
+    letzterFehler.message += "  → Apps-Script-Seite: Funktion freenowDiagnose ausführen, Berechtigungen prüfen, Web-App neu bereitstellen (siehe apps-script/freenow_empfang.gs).";
+  }
+  throw letzterFehler;
 }
 
 (async () => {
@@ -207,19 +230,29 @@ async function anTabelleSenden(datei, csv, monat, von, bis) {
       const von = new Date(heute.getFullYear(), heute.getMonth() - m, 1);
       const bis = m === 0 ? heute : new Date(heute.getFullYear(), heute.getMonth() - m + 1, 0);
       const key = von.getFullYear() + "-" + zwei(von.getMonth() + 1);
-      try {
-        if (m > 0) {
-          await page.goto("https://portal.free-now.com/earnings", { waitUntil: "domcontentloaded" });
-          await page.getByText("Zeitraum").first().waitFor({ timeout: 30000 });
-          await page.waitForLoadState("networkidle").catch(() => {});
-          await zeitraumSetzen(page, von, bis);
+      // Bis zu 3 Versuche je Monat (Portal hängt gelegentlich: Download-Klick ohne Download)
+      const VERSUCHE = 3;
+      let geschafft = false;
+      for (let v = 1; v <= VERSUCHE && !geschafft; v++) {
+        try {
+          if (m > 0 || v > 1) {
+            await page.goto("https://portal.free-now.com/earnings", { waitUntil: "domcontentloaded" });
+            await page.getByText("Zeitraum").first().waitFor({ timeout: 30000 });
+            await page.waitForLoadState("networkidle").catch(() => {});
+            if (m > 0) await zeitraumSetzen(page, von, bis);
+          }
+          await monatHerunterladen(page, von, bis, key);
+          geschafft = true;
+        } catch (e) {
+          const msg = e && e.message ? e.message : String(e);
+          log("FEHLER bei Monat " + key + " (Versuch " + v + "/" + VERSUCHE + "): " + msg);
+          try { await page.screenshot({ path: path.join(OUT, "fehler-" + key + "-" + v + ".png"), fullPage: true }); } catch (_) {}
+          // Fehler der Google-Seite (nicht des Portals): Neuladen der Seite hilft nicht, Senden wiederholt sich selbst
+          if (/Google-Tabelle hat abgelehnt/.test(msg)) break;
+          if (v < VERSUCHE) await warte(15000 * v);
         }
-        await monatHerunterladen(page, von, bis, key);
-      } catch (e) {
-        fehler++;
-        log("FEHLER bei Monat " + key + ": " + (e && e.message ? e.message : e));
-        try { await page.screenshot({ path: path.join(OUT, "fehler-" + key + ".png"), fullPage: true }); } catch (_) {}
       }
+      if (!geschafft) fehler++;
     }
     if (fehler) process.exitCode = 1;
   } catch (e) {
