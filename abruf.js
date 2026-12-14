@@ -178,7 +178,12 @@ async function monatHerunterladen(page, von, bis, monatKey) {
 const warte = ms => new Promise(r => setTimeout(r, ms));
 
 async function anTabelleSenden(datei, csv, monat, von, bis) {
-  const url = env("SHEETS_WEBHOOK_URL");
+  // Secret säubern: Leerzeichen, Zeilenumbrüche und Anführungszeichen entfernen
+  const url = String(env("SHEETS_WEBHOOK_URL")).replace(/[\r\n]/g, "").trim().replace(/^["']+|["']+$/g, "").trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[^\s/]+\/exec$/.test(url)) {
+    const e = new Error("Secret SHEETS_WEBHOOK_URL ist keine gültige Web-App-URL (erwartet: https://script.google.com/macros/s/…/exec, Länge " + url.length + ", beginnt mit https://: " + url.startsWith("https://") + ", endet auf /exec: " + url.endsWith("/exec") + "). In GitHub unter Settings → Secrets neu eintragen.");
+    e.endgueltig = true; throw e;
+  }
   const VERSUCHE = 3;
   let letzterFehler;
   for (let v = 1; v <= VERSUCHE; v++) {
@@ -186,7 +191,7 @@ async function anTabelleSenden(datei, csv, monat, von, bis) {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: env("SHEETS_TOKEN"), quelle: "freenow", datei, csv, monat, von, bis, firma: process.env.FREENOW_FIRMA || "HeimDrive GmbH" }),
+        body: JSON.stringify({ token: String(env("SHEETS_TOKEN")).trim(), quelle: "freenow", datei, csv, monat, von, bis, firma: process.env.FREENOW_FIRMA || "HeimDrive GmbH" }),
         redirect: "follow",
       });
       const text = await res.text();
@@ -248,7 +253,7 @@ async function anTabelleSenden(datei, csv, monat, von, bis) {
           log("FEHLER bei Monat " + key + " (Versuch " + v + "/" + VERSUCHE + "): " + msg);
           try { await page.screenshot({ path: path.join(OUT, "fehler-" + key + "-" + v + ".png"), fullPage: true }); } catch (_) {}
           // Fehler der Google-Seite (nicht des Portals): Neuladen der Seite hilft nicht, Senden wiederholt sich selbst
-          if (/Google-Tabelle hat abgelehnt/.test(msg)) break;
+          if (/Google-Tabelle hat abgelehnt|Secret SHEETS_/.test(msg)) break;
           if (v < VERSUCHE) await warte(15000 * v);
         }
       }
