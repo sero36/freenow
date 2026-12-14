@@ -13,7 +13,7 @@
  *       ZETTLE_API_KEY_<KURZ>    = API-Schlüssel
  *     <KURZ> ist das Kürzel aus ZETTLE_KONTEN unten, z. B. ZETTLE_API_KEY_HD
  *  3. Funktion zettleEinrichten() einmal ausführen (legt den täglichen Abruf an).
- *  4. Funktion ladeZettleDaten() einmal ausführen und den Tab "Zettle" prüfen.
+ *  4. Funktion zettleTaeglich() einmal ausführen und den Tab "Zettle" prüfen.
  */
 
 // Ein Eintrag pro Zettle-Konto. Hat nur eine Firma Zettle, den anderen Eintrag löschen.
@@ -25,9 +25,9 @@ const ZETTLE_HEADER = ["Kauf-ID", "Firma", "Zeitpunkt", "Betrag (€)", "MwSt (�
 
 function zettleEinrichten() {
   ScriptApp.getProjectTriggers()
-    .filter(t => t.getHandlerFunction() === "ladeZettleDaten")
+    .filter(t => t.getHandlerFunction() === "zettleTaeglich")
     .forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger("ladeZettleDaten").timeBased().everyDays(1).atHour(5).create();
+  ScriptApp.newTrigger("zettleTaeglich").timeBased().everyDays(1).atHour(5).create();
   const p = PropertiesService.getScriptProperties();
   const fehlend = [];
   ZETTLE_KONTEN.forEach(k => {
@@ -39,7 +39,7 @@ function zettleEinrichten() {
 }
 
 /** Täglich: Vormonat komplett + laufender Monat. */
-function ladeZettleDaten() {
+function zettleTaeglich() {
   const j = new Date();
   zettleAbrufen(new Date(j.getFullYear(), j.getMonth() - 1, 1), new Date(j.getTime() + 86400000));
 }

@@ -5,7 +5,7 @@
  * „Flottencockpit Abruf-Anfrage“ an. Dieses Script schaut alle 5 Minuten nach so einer Datei,
  * löscht sie und startet dann sofort die Abrufe:
  *   - TaxiFusion  (tfTaeglichLaden, aus taxifusion_import.gs)
- *   - iZettle     (ladeZettleDaten, aus zettle_import.gs)
+ *   - iZettle     (zettleTaeglich, aus zettle_import.gs)
  *   - Bolt        (boltTaeglichLaden, aus bolt_import.gs – falls vorhanden)
  *   - FREENOW     (startet den GitHub-Abruf; braucht GITHUB_TOKEN, siehe unten)
  * Das Ergebnis steht im Tab „Abruf Status“ der Tabelle „Umsatzdaten App“ – die App zeigt es an.
@@ -41,7 +41,7 @@ function abrufAnfragePruefen() {
     catch (e) { log.push(name + ": " + (e && e.message ? e.message : e)); }
   };
   if (typeof tfTaeglichLaden === "function") lauf("TaxiFusion", tfTaeglichLaden);
-  if (typeof ladeZettleDaten === "function") lauf("iZettle", ladeZettleDaten);
+  if (typeof zettleTaeglich === "function") lauf("iZettle", zettleTaeglich);
   if (typeof boltTaeglichLaden === "function") lauf("Bolt", boltTaeglichLaden);
   lauf("FREENOW", freenowGithubStarten);
   abrufStatusSchreiben(log.join(" · "));
