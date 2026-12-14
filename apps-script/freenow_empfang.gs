@@ -1,18 +1,34 @@
 /**
- * FREENOW-Empfang: nimmt die CSV aus GitHub entgegen und schreibt sie in den Tab "FreeNow".
+ * FREENOW-Empfang: nimmt die CSV aus GitHub entgegen und schreibt sie in den Tab "FreeNow"
+ * der Tabelle "Umsatzdaten App".
  *
- * Einrichtung (einmalig):
- *  1. Diese Datei im Apps-Script-Projekt der Tabelle "automatik" als neue Datei einfügen.
- *  2. Funktion  freenowTokenErzeugen  ausführen. Im Protokoll steht ein langer Schlüssel.
- *     -> In GitHub als Secret SHEETS_TOKEN eintragen.
+ * EINRICHTUNG (einmalig) in einem EIGENEN Apps-Script-Projekt "FreeNow Empfang"
+ * (nicht im Projekt "automatik": dort gibt es schon ein doPost von TaxiFusion):
+ *  1. Diese Datei als einzige Datei einfügen (Code.gs ersetzen).
+ *  2. Funktion  freenowEinrichten  ausführen (Berechtigungen bestätigen).
+ *     Im Protokoll steht ein Schlüssel -> in GitHub als Secret SHEETS_TOKEN eintragen (nicht in den Chat).
  *  3. Oben rechts "Bereitstellen" -> "Neue Bereitstellung" -> Typ "Web-App"
  *       Ausführen als: Ich
  *       Zugriff: Jeder
- *     -> Die angezeigte Web-App-URL in GitHub als Secret SHEETS_WEBHOOK_URL eintragen.
+ *     -> Die angezeigte Web-App-URL (endet auf /exec) in GitHub als Secret SHEETS_WEBHOOK_URL eintragen.
+ *  4. Funktion  freenowDiagnose  ausführen: prüft Tabelle, Lesen und Schreiben.
  *
  * Die CSV enthält die Einnahmen "Monat bis heute". Bei jedem Abruf werden die Zeilen
  * dieses Monats ersetzt, ältere Monate bleiben erhalten.
  */
+var FN_APP_TABELLE = "1gDQmm1UU9dUC5ZYLufkk-mmZ_DvSXdkrfZAHh1M6hS0"; // "Umsatzdaten App"
+
+/** Einmal ausführen: Ziel-Tabelle setzen und Schlüssel erzeugen (ein vorhandener Schlüssel bleibt). */
+function freenowEinrichten() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty("APP_TABELLE_ID")) p.setProperty("APP_TABELLE_ID", FN_APP_TABELLE);
+  const ss = SpreadsheetApp.openById(p.getProperty("APP_TABELLE_ID"));
+  Logger.log("Ziel-Tabelle: " + ss.getName());
+  let t = p.getProperty("FREENOW_TOKEN");
+  if (!t) { t = Utilities.getUuid() + Utilities.getUuid().replace(/-/g, ""); p.setProperty("FREENOW_TOKEN", t); }
+  Logger.log("Schlüssel (nur in GitHub als SHEETS_TOKEN eintragen):\n" + t);
+}
+
 const FN_TAB = "FreeNow";
 
 function freenowTokenErzeugen() {
