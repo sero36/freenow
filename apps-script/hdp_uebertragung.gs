@@ -501,7 +501,10 @@ function hdpDokumenteHochladen(s, a) {
           headers: { "Origin": HDP_BASIS, "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": csrf } });
         if (!(r.code >= 200 && r.code < 400) || /\/login\b/i.test(r.ziel || "")) throw new Error("HDP hat nicht gespeichert (" + r.code + ")" + (hdpMeldung(r.text) ? ": " + hdpMeldung(r.text) : ""));
       };
-      if (dual.indexOf(slot) >= 0) { const f = { datei_vorne: dateien[0] }; if (dateien[1]) f.datei_hinten = dateien[1]; sende(f); }
+      if (dual.indexOf(slot) >= 0) { const f = { datei_vorne: dateien[0] }; let hinweis = "";
+        // Das Portal verlangt bei diesen Arten beide Seiten; liegt nur eine vor, wird sie für beide Felder benutzt
+        if (dateien[1]) f.datei_hinten = dateien[1]; else { f.datei_hinten = dateien[0].copyBlob(); hinweis = " (nur 1 Seite vorhanden – für Vorder- und Rückseite benutzt)"; }
+        sende(f); dokus.push({ slot: slot, ok: true, meldung: dateien.length + " Datei(en)" + hinweis }); ok++; return; }
       else dateien.forEach(b => sende({ datei: b }));
       dokus.push({ slot: slot, ok: true, meldung: dateien.length + " Datei(en)" }); ok++;
     } catch (e) { dokus.push({ slot: slot, ok: false, meldung: hdpText(e) }); }
