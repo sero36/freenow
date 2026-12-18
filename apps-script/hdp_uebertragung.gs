@@ -368,3 +368,50 @@ function hdpMeldung(html) {
   if (!m) return "";
   return hdpEntity(m[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 160);
 }
+
+/* ------------------------------------------------------------------ */
+// DOKUMENT-UPLOAD, SCHRITT 1: Diagnose. Nur LESEN – es wird nichts hochgeladen oder geändert.
+// Zeigt, wie die Dokument-Seite eines Mitarbeiters im HDP-Portal aufgebaut ist (Formulare, Datei-Felder, Auswahllisten, Links),
+// damit der Upload danach passgenau gebaut werden kann. Optional in den Script-Eigenschaften HDP_TEST_ID = HDP-Nr. eines Fahrers setzen
+// (sonst wird der erste Mitarbeiter der Liste genommen).
+function hdpDokuTest() {
+  const s = hdpAnmelden();
+  let id = (PropertiesService.getScriptProperties().getProperty("HDP_TEST_ID") || "").trim();
+  if (!id) { const liste = s.holen("/zentrale/mitarbeiter/"); id = ((String(liste.text).match(/\/zentrale\/mitarbeiter\/(\d+)/) || [])[1]) || ""; }
+  if (!id) throw new Error("Kein Mitarbeiter in der HDP-Liste gefunden");
+  Logger.log("Mitarbeiter-Nr. " + id);
+  const gesehen = {};
+  const seiten = ["/zentrale/mitarbeiter/" + id, "/zentrale/mitarbeiter/" + id + "/bearbeiten"];
+  while (seiten.length && Object.keys(gesehen).length < 8) {
+    const pfad = seiten.shift(); if (gesehen[pfad]) continue; gesehen[pfad] = 1;
+    const r = s.holen(pfad);
+    Logger.log("── Seite " + pfad + " (" + r.code + ")");
+    if (r.code !== 200) continue;
+    const t = String(r.text);
+    // Links zu Dokument-/Upload-Seiten
+    const links = {}; (t.match(/<a[^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || []).forEach(a => {
+      const h = hdpEntity((a.match(/href=["']([^"']+)["']/i) || [])[1] || ""); const txt = hdpEntity(a.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+      if (/dokument|upload|datei|unterlagen|hochlad/i.test(h + " " + txt)) links[h] = txt; });
+    Object.keys(links).forEach(h => { Logger.log("  Link: " + links[h].slice(0, 60) + " → " + h); if (/^\/zentrale\/mitarbeiter\/\d+/.test(h) && !/^\/zentrale\/mitarbeiter\/\d+\/?$/.test(h) === false) { } if (/^\/zentrale\/mitarbeiter\/\d+\//.test(h) && !/loeschen|delete|logout/i.test(h)) seiten.push(h.split("#")[0]); });
+    // Formulare
+    (t.match(/<form[\s\S]*?<\/form>/gi) || []).forEach((f, i) => {
+      const kopf = (f.match(/<form[^>]*>/i) || [""])[0];
+      const hat = /type=["']file["']/i.test(f);
+      if (!hat && !/dokument|upload|datei/i.test(kopf + f.slice(0, 600))) return;
+      Logger.log("  Formular " + (i + 1) + ": " + kopf.replace(/\s+/g, " ").slice(0, 200));
+      (f.match(/<(input|select|textarea)[^>]*>/gi) || []).forEach(c => {
+        const n = (c.match(/\bname=["']([^"']+)["']/i) || [])[1]; if (!n) return;
+        const typ = ((c.match(/\btype=["']([^"']+)["']/i) || [])[1] || (/^<select/i.test(c) ? "select" : "text")).toLowerCase();
+        if (typ === "hidden") { Logger.log("    • " + n + " | hidden" + (/csrf/i.test(n) ? " (Sicherheits-Token)" : " = " + hdpEntity((c.match(/\bvalue=["']([^"']*)["']/i) || [])[1] || "").slice(0, 40))); return; }
+        Logger.log("    • " + n + " | " + typ + (typ === "file" ? " | accept=" + ((c.match(/\baccept=["']([^"']*)["']/i) || [])[1] || "-") : ""));
+      });
+      (f.match(/<select[\s\S]*?<\/select>/gi) || []).forEach(sel => {
+        const n = (sel.match(/\bname=["']([^"']+)["']/i) || [])[1];
+        const opts = []; sel.replace(/<option([^>]*)>([\s\S]*?)(?=<\/option>|<option|$)/gi, (m, a, x) => { opts.push(((a.match(/\bvalue=["']([^"']*)["']/i) || [])[1] || "") + "=" + hdpEntity(x.replace(/<[^>]+>/g, "")).trim()); return ""; });
+        Logger.log("    Auswahl " + n + ": " + opts.join(" | ").slice(0, 600)); });
+    });
+    // bereits vorhandene Dokumente (Dateinamen/Links)
+    const dl = (t.match(/href=["'][^"']*(?:download|datei|dokument|uploads?)[^"']*["']/gi) || []).slice(0, 8); dl.forEach(x => Logger.log("  vorhanden: " + x));
+  }
+  Logger.log("Fertig – nichts wurde verändert.");
+}
