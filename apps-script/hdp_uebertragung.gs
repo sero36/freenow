@@ -436,3 +436,16 @@ function hdpDokuTest2() {
   (t.match(/<(?:h[2-6]|button|label|option|th)[^>]*>[\s\S]*?<\/(?:h[2-6]|button|label|option|th)>/gi) || []).slice(0, 60).forEach(x => { const k = kurz(x.replace(/<[^>]+>/g, " "), 80).trim(); if (k) Logger.log("  Text: " + k + (/data-|value=/i.test(x) ? "   ← " + kurz((x.match(/(?:data-[a-z-]+|value)=["'][^"']*["']/gi) || []).join(" "), 120) : "")); });
   Logger.log("Fertig – nichts wurde verändert.");
 }
+
+// DOKUMENT-UPLOAD, SCHRITT 3: Diagnose. Nur LESEN. Zeigt den Seitencode, der beim Hochladen läuft (welche Arten Vorder-/Rückseite brauchen, wohin gesendet wird, was zurückkommt).
+function hdpDokuTest3() {
+  const s = hdpAnmelden();
+  let id = (PropertiesService.getScriptProperties().getProperty("HDP_TEST_ID") || "").trim();
+  if (!id) { const liste = s.holen("/zentrale/mitarbeiter/"); id = ((String(liste.text).match(/\/zentrale\/mitarbeiter\/(\d+)/) || [])[1]) || ""; }
+  const t = String(s.holen("/zentrale/mitarbeiter/" + id + "/dokumente").text);
+  const block = (start, n) => { const i = t.indexOf(start); if (i < 0) { Logger.log("(nicht gefunden: " + start + ")"); return; } const x = t.slice(i, i + n).replace(/\s+/g, " "); for (let k = 0; k < x.length; k += 900) Logger.log(x.slice(k, k + 900)); };
+  Logger.log("── openUpload"); block("function openUpload", 2200);
+  Logger.log("── Submit"); block("getElementById('uploadForm').addEventListener('submit'", 2600);
+  Logger.log("── fileSelectedDual"); block("function fileSelectedDual", 900);
+  Logger.log("Fertig – nichts wurde verändert.");
+}
