@@ -415,3 +415,24 @@ function hdpDokuTest() {
   }
   Logger.log("Fertig – nichts wurde verändert.");
 }
+
+// DOKUMENT-UPLOAD, SCHRITT 2: Diagnose. Nur LESEN. Zeigt, welche Dokumentarten die Seite kennt (Werte für „dokument_typ“) und was schon hochgeladen ist.
+function hdpDokuTest2() {
+  const s = hdpAnmelden();
+  let id = (PropertiesService.getScriptProperties().getProperty("HDP_TEST_ID") || "").trim();
+  if (!id) { const liste = s.holen("/zentrale/mitarbeiter/"); id = ((String(liste.text).match(/\/zentrale\/mitarbeiter\/(\d+)/) || [])[1]) || ""; }
+  const r = s.holen("/zentrale/mitarbeiter/" + id + "/dokumente");
+  Logger.log("Mitarbeiter-Nr. " + id + " · Seite " + r.code + " · " + String(r.text).length + " Zeichen");
+  const t = String(r.text);
+  const kurz = (x, n) => hdpEntity(String(x).replace(/\s+/g, " ")).slice(0, n || 220);
+  // Elemente mit Dokumentart (data-*, onclick)
+  const gef = {};
+  (t.match(/<[^>]+(?:data-(?:typ|type|dokument|doc|art)[a-z-]*|onclick=["'][^"']*(?:typ|dokument|upload|modal)[^"']*)[^>]*>[\s\S]{0,80}/gi) || []).forEach(x => { const k = kurz(x, 260); if (!gef[k]) { gef[k] = 1; Logger.log("  Element: " + k); } });
+  // Stellen im Skriptteil, die dokument_typ / datei_vorne setzen
+  ["dokument_typ", "custom_titel", "datei_vorne", "gueltig_bis", "uploadForm"].forEach(w => {
+    let i = -1, n = 0; while ((i = t.indexOf(w, i + 1)) >= 0 && n < 4) { n++; Logger.log("  «" + w + "» …" + kurz(t.slice(Math.max(0, i - 140), i + 220), 360) + "…"); }
+  });
+  // Überschriften/Karten (Dokumentplätze) und vorhandene Dateien
+  (t.match(/<(?:h[2-6]|button|label|option|th)[^>]*>[\s\S]*?<\/(?:h[2-6]|button|label|option|th)>/gi) || []).slice(0, 60).forEach(x => { const k = kurz(x.replace(/<[^>]+>/g, " "), 80).trim(); if (k) Logger.log("  Text: " + k + (/data-|value=/i.test(x) ? "   ← " + kurz((x.match(/(?:data-[a-z-]+|value)=["'][^"']*["']/gi) || []).join(" "), 120) : "")); });
+  Logger.log("Fertig – nichts wurde verändert.");
+}
