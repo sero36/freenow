@@ -139,6 +139,11 @@ Firmendaten immer aus dem Firmendatensatz / `fiDefaults` (siehe CLAUDE.md Regel 
   Ausnahme: Dokumente, deren Feld `firma` eine heutige Firma ist (z. B. Kaufvertrag von der alten Firma), bleiben.
 - Nie Geheimnisse/Kontodaten im Chat, in der App-Quelle oder im Repository; keine echten Personendaten an externe Dienste.
 
+## Unterschrift aus der Ferne (Stand 18.12.2026, App v546)
+- **Seite:** Repo `sero36/unterschrift` (öffentlich, nur Code) → `https://sero36.github.io/unterschrift/`. Läuft nur im Browser des Mitarbeiters (pdf.js, pdf-lib), sucht „Unterschrift“ (nicht Arbeitgeber) und setzt das Feld. Das Schreiben kommt aus dem Link (`#d=z<base64url deflate-raw>&n=<Name>`) oder per Dateiauswahl. Rückgabe: unterschriebenes PDF + Unterschrift als PNG (Teilen/Speichern).
+- **App:** Kündigung ⋮-Menü: „Zum Unterschreiben schicken (Link)“ (`kueSchicken`, PDF ohne Logo/Stempel = `opts.leicht`, damit der Link ~17.000 Zeichen bleibt), „Unterschriebenes hochladen“ (PNG → Schreiben mit Logo/Stempel neu bauen + `empSig`; PDF → ersetzen), „Empfang hier unterschreiben lassen“ (`DokUnterschrift`, am selben Gerät).
+- **Automatische Rückgabe (in Arbeit):** Cloudflare-Worker `signaturserver/worker.js` (Branch `claude/unterschrift-link-*`, KV `AUFTRAEGE`, Secret `MCP_PFAD`), läuft auf `https://unterschriften.mr-benz33.workers.dev`. MCP-Werkzeuge `auftrag_anlegen` / `auftrag_abfragen` / `auftrag_loeschen`; öffentlich nur `GET /auftrag/<id>` und `POST /auftrag/<id>/unterschrift` (CORS nur sero36.github.io). Connector „Unterschriften“ wird in claude.ai mit URL `…/mcp/<MCP_PFAD>` angelegt (Pfad nie in Chat/Repo). **Offen:** neue Sitzung (Connector sichtbar), App: Auftrag anlegen + Status abholen + Unterschrift einbauen (`mcp`-Capability `Unterschriften`), Seite: Auftrag per `?a=<id>` laden und Unterschrift posten statt Dateien zurückzusenden; Aufträge nach Abholung löschen. Arbeitsverträge/Quittungen danach.
+
 ## Offene Fragen an den GF
 - P-Regel für B-AT 363; Kampagnen-Bonus; Mietwagen-USt; FreeNow-Portal-Link.
 - Konzessionsnummern B-BV 2727, B-SU 4200, B-SU 4205; Transponder M501–M503, M800.
