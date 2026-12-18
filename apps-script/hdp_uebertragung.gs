@@ -63,15 +63,16 @@ function hdpAuftraegePruefen() {
       let auftrag = null;
       try { auftrag = JSON.parse(datei.getBlob().getDataAsString("UTF-8")); } catch (e) { }
       let erg;
-      if (!auftrag || !auftrag.empId || !auftrag.felder) erg = { status: "fehler", meldung: "Auftrag nicht lesbar" };
+      if (!auftrag || !auftrag.empId || !(auftrag.felder || auftrag.typ === "dokumente")) erg = { status: "fehler", meldung: "Auftrag nicht lesbar" };
       else {
         try {
           if (!sitzung && !loginFehler) { try { sitzung = hdpAnmelden(); } catch (e) { loginFehler = hdpText(e); } }
           if (loginFehler) erg = { status: "fehler", meldung: loginFehler };
+          else if (auftrag.typ === "dokumente") erg = hdpDokumenteHochladen(sitzung, auftrag);
           else if (auftrag.hdpId) erg = { status: "angelegt", hdpId: String(auftrag.hdpId), meldung: "" }; // schon im Portal: nur Zusatzangaben nachtragen
           else erg = hdpAnlegen(sitzung, auftrag.felder);
           // Zusatzangaben (Seite „Mitarbeiter bearbeiten“) nachtragen – ein Fehler hier ändert den Status nicht
-          if (!loginFehler && (erg.status === "angelegt" || erg.status === "vorhanden") && auftrag.ergaenzung && Object.keys(auftrag.ergaenzung).length) {
+          if (!loginFehler && auftrag.typ !== "dokumente" && (erg.status === "angelegt" || erg.status === "vorhanden") && auftrag.ergaenzung && Object.keys(auftrag.ergaenzung).length) {
             try {
               const id = erg.hdpId || hdpIdSuchen(sitzung, auftrag.felder);
               if (id) { erg.hdpId = id; const z = hdpErgaenzen(sitzung, id, auftrag.ergaenzung, auftrag.felder); erg.meldung = (erg.meldung ? erg.meldung + " · " : "") + z; }
@@ -79,7 +80,7 @@ function hdpAuftraegePruefen() {
           }
         } catch (e) { erg = { status: "fehler", meldung: hdpText(e) }; }
       }
-      const aus = { empId: auftrag && auftrag.empId || "", auftrag: auftrag && auftrag.auftrag || "", status: erg.status,
+      const aus = { empId: auftrag && auftrag.empId || "", auftrag: auftrag && auftrag.auftrag || "", typ: auftrag && auftrag.typ || "", dokus: erg.dokus || undefined, status: erg.status,
         meldung: erg.meldung || "", hdpId: erg.hdpId || "", zeit: new Date().toISOString() };
       // Ergebnis zurück – die Fahrerangaben werden dabei überschrieben
       datei.setContent(JSON.stringify(aus));
@@ -447,5 +448,77 @@ function hdpDokuTest3() {
   Logger.log("── openUpload"); block("function openUpload", 2200);
   Logger.log("── Submit"); block("getElementById('uploadForm').addEventListener('submit'", 2600);
   Logger.log("── fileSelectedDual"); block("function fileSelectedDual", 900);
+  Logger.log("Fertig – nichts wurde verändert.");
+}
+
+/* ------------------------------------------------------------------ */
+// DOKUMENT-UPLOAD: lädt Dateien in „Dokumente → Verwalten“ des Fahrers hoch (Formular der Seite: POST /zentrale/mitarbeiter/api/<Nr>/dokument).
+// Die Dateien holt das Skript aus dem Briefkasten (Cloudflare), die App gibt im Auftrag nur die Datei-Nummern mit:
+//   {typ:"dokumente", empId, auftrag, hdpId, name:"Vorname Nachname", dokumente:[{slot:"fuehrerschein", titel:"", gueltig_bis:"2030-01-31", dateien:[{id, name}]}]}
+// slot = personalausweis | fuehrerschein | p_schein | krankenkassenkarte | bankkarte | arbeitsvertrag | sonstige
+// Arten mit Vorder-/Rückseite (Liste steht im Seitencode „dualUploadTypes“): 1. Datei → vorne, 2. Datei → hinten.
+// Alle anderen Arten: jede Datei einzeln.
+var HDP_SIGN_SERVER = "https://unterschriften.mr-benz33.workers.dev";
+var HDP_SLOTS_OK = ["personalausweis", "fuehrerschein", "p_schein", "krankenkassenkarte", "bankkarte", "arbeitsvertrag", "sonstige"];
+
+function hdpDateiLaden(id) {
+  if (!/^[0-9a-f]{32}$/.test(String(id || ""))) throw new Error("ungültige Datei-Nr.");
+  const r = UrlFetchApp.fetch(HDP_SIGN_SERVER + "/auftrag/" + id, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error("Datei nicht mehr im Briefkasten");
+  const j = JSON.parse(r.getContentText()); const name = String(j.name || "datei.pdf");
+  const mime = /\.png$/i.test(name) ? "image/png" : /\.jpe?g$/i.test(name) ? "image/jpeg" : "application/pdf";
+  return Utilities.newBlob(Utilities.base64Decode(j.pdf), mime, name);
+}
+
+function hdpDokumenteHochladen(s, a) {
+  const id = String(a.hdpId || "").replace(/\D/g, "");
+  if (!id) return { status: "fehler", meldung: "HDP-Nummer fehlt – den Fahrer zuerst an HDP übertragen" };
+  const dok = Array.isArray(a.dokumente) ? a.dokumente : [];
+  if (!dok.length) return { status: "fehler", meldung: "Keine Dokumente im Auftrag" };
+  const pfad = "/zentrale/mitarbeiter/" + id + "/dokumente";
+  const seite = s.holen(pfad);
+  if (seite.code !== 200) return { status: "fehler", meldung: "Dokument-Seite nicht erreichbar (" + seite.code + ")" };
+  const t = String(seite.text), tn = hdpNorm(hdpEntity(t.replace(/<[^>]+>/g, " ")));
+  // Sicherheitsprüfung: die Seite muss zu diesem Fahrer gehören
+  const teile = hdpNorm(a.name || "").split(" ").filter(x => x.length > 1);
+  if (teile.length && !teile.every(x => tn.indexOf(x) >= 0)) return { status: "fehler", meldung: "HDP-Nr. " + id + " gehört nicht zu " + a.name + " – nichts hochgeladen" };
+  const csrf = hdpEntity((t.match(/name=["']csrf_token["'][^>]*value=["']([^"']+)["']/i) || t.match(/value=["']([^"']+)["'][^>]*name=["']csrf_token["']/i) || [])[1] || "");
+  if (!csrf) return { status: "fehler", meldung: "Sicherheits-Token auf der Dokument-Seite nicht gefunden" };
+  const dm = t.match(/dualUploadTypes\s*=\s*\[([^\]]*)\]/); const dual = dm ? (dm[1].match(/["']([a-z_]+)["']/g) || []).map(x => x.replace(/["']/g, "")) : ["personalausweis", "fuehrerschein", "krankenkassenkarte"];
+  const zaehl = (x) => (String(x).match(/deleteDokument\w*\(/g) || []).length;
+  const vorher = zaehl(t);
+  const dokus = []; let ok = 0;
+  dok.forEach(d => {
+    const slot = String(d.slot || "");
+    if (HDP_SLOTS_OK.indexOf(slot) < 0) { dokus.push({ slot: slot, ok: false, meldung: "unbekannte Dokumentart" }); return; }
+    try {
+      const dateien = (d.dateien || []).slice(0, 6).map(f => hdpDateiLaden(f.id));
+      if (!dateien.length) throw new Error("keine Datei");
+      const sende = (felder) => {
+        const payload = Object.assign({ csrf_token: csrf, dokument_typ: slot, custom_titel: slot === "sonstige" ? String(d.titel || "Sonstige Unterlagen") : "" }, felder);
+        if (d.gueltig_bis) payload.gueltig_bis = String(d.gueltig_bis);
+        const r = s.holen("/zentrale/mitarbeiter/api/" + id + "/dokument", { method: "post", payload: payload, referer: HDP_BASIS + pfad, ohneWeiter: true,
+          headers: { "Origin": HDP_BASIS, "X-Requested-With": "XMLHttpRequest", "X-CSRFToken": csrf } });
+        if (!(r.code >= 200 && r.code < 400) || /\/login\b/i.test(r.ziel || "")) throw new Error("HDP hat nicht gespeichert (" + r.code + ")" + (hdpMeldung(r.text) ? ": " + hdpMeldung(r.text) : ""));
+      };
+      if (dual.indexOf(slot) >= 0) { const f = { datei_vorne: dateien[0] }; if (dateien[1]) f.datei_hinten = dateien[1]; sende(f); }
+      else dateien.forEach(b => sende({ datei: b }));
+      dokus.push({ slot: slot, ok: true, meldung: dateien.length + " Datei(en)" }); ok++;
+    } catch (e) { dokus.push({ slot: slot, ok: false, meldung: hdpText(e) }); }
+  });
+  // Gegenprobe: mehr Einträge auf der Seite als vorher?
+  const nachher = zaehl(s.holen(pfad).text);
+  const meldung = ok + " von " + dok.length + " Dokumentarten hochgeladen · Einträge im Portal: " + vorher + " → " + nachher;
+  return { status: ok === dok.length ? "dokumente" : ok ? "teilweise" : "fehler", meldung: meldung, hdpId: id, dokus: dokus };
+}
+
+/** Test ohne Hochladen: lädt die Dokument-Seite, prüft Token und Fahrer-Name, zeigt die Arten mit Vorder-/Rückseite. */
+function hdpDokuUploadTest() {
+  const s = hdpAnmelden();
+  let id = (PropertiesService.getScriptProperties().getProperty("HDP_TEST_ID") || "").trim();
+  if (!id) { const liste = s.holen("/zentrale/mitarbeiter/"); id = ((String(liste.text).match(/\/zentrale\/mitarbeiter\/(\d+)/) || [])[1]) || ""; }
+  const t = String(s.holen("/zentrale/mitarbeiter/" + id + "/dokumente").text);
+  const dm = t.match(/dualUploadTypes\s*=\s*\[([^\]]*)\]/);
+  Logger.log("Mitarbeiter-Nr. " + id + " · Token " + (/name=["']csrf_token["']/.test(t) ? "ok" : "FEHLT") + " · Vorder-/Rückseite bei: " + (dm ? dm[1].replace(/\s+/g, " ") : "(Liste nicht gefunden – Standard wird benutzt)") + " · Einträge: " + (t.match(/deleteDokument\w*\(/g) || []).length);
   Logger.log("Fertig – nichts wurde verändert.");
 }
