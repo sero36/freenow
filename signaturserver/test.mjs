@@ -1,0 +1,17 @@
+import w from "./worker.js";
+const kv=new Map(); const env={MCP_PFAD:"geheim123",AUFTRAEGE:{get:async k=>kv.get(k)??null,put:async(k,v)=>kv.set(k,v),delete:async k=>kv.delete(k)}};
+const call=(p,o)=>w.fetch(new Request("https://x"+p,o),env);
+const rpc=async(method,params,id=1)=>(await (await call("/mcp/geheim123",{method:"POST",body:JSON.stringify({jsonrpc:"2.0",id,method,params})})).json());
+console.log((await rpc("initialize",{protocolVersion:"2025-03-26"})).result.serverInfo);
+console.log((await rpc("tools/list")).result.tools.map(t=>t.name));
+console.log("falscher Pfad:",(await call("/mcp/falsch",{method:"POST",body:"{}"})).status);
+const id=JSON.parse((await rpc("tools/call",{name:"auftrag_anlegen",arguments:{pdf_base64:"JVBERi0=",name:"K.pdf"}})).result.content[0].text).id;
+console.log("id",id.length, JSON.parse((await rpc("tools/call",{name:"auftrag_abfragen",arguments:{id}})).result.content[0].text));
+const g=await call("/auftrag/"+id); console.log("laden",g.status,Object.keys(await g.json()),g.headers.get("access-control-allow-origin"));
+const png="data:image/png;base64,iVBORw0KGgo=";
+console.log("unterschreiben",(await call("/auftrag/"+id+"/unterschrift",{method:"POST",body:JSON.stringify({unterschrift:png})})).status);
+console.log("nochmal",(await call("/auftrag/"+id+"/unterschrift",{method:"POST",body:JSON.stringify({unterschrift:png})})).status);
+console.log("böse",(await call("/auftrag/"+id+"/unterschrift",{method:"POST",body:JSON.stringify({unterschrift:"<script>"})})).status);
+console.log("abfragen",JSON.parse((await rpc("tools/call",{name:"auftrag_abfragen",arguments:{id}})).result.content[0].text).status);
+console.log("ungültige id",(await call("/auftrag/../x")).status,(await rpc("tools/call",{name:"auftrag_loeschen",arguments:{id:"abc"}})).result.isError);
+await rpc("tools/call",{name:"auftrag_loeschen",arguments:{id}}); console.log("gelöscht",(await call("/auftrag/"+id)).status);
