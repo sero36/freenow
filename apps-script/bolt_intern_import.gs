@@ -62,6 +62,25 @@ function flottenBoltInternTest() {
   Logger.log('fahrten ' + vor + '–' + heute + ' → HTTP ' + r2.getResponseCode() + ' · ' + r2.getContentText().slice(0, 500));
 }
 
+/** Fahrzeug- und Fahrerliste der Schnittstelle in die Blätter „Bolt Intern Fahrzeuge“ / „Bolt Intern Fahrer“ schreiben
+ *  (nur lesend; zeigt, welche Kennzeichen HDP Drive Plus bei Bolt hinterlegt hat – auch Autos ohne Fahrten).
+ *  Einmal ausführen; der Schlüssel bleibt in den Script-Eigenschaften und wird nie ausgegeben. */
+function flottenBoltInternListen() {
+  var sheetId = PropertiesService.getScriptProperties().getProperty('BOLT_SHEET_ID') || FBI_STANDARD_SHEET;
+  var ss = SpreadsheetApp.openById(sheetId);
+  [['fahrzeuge', 'Bolt Intern Fahrzeuge'], ['fahrer', 'Bolt Intern Fahrer']].forEach(function (x) {
+    var liste = fbiListe_(fbiAufruf_(x[0]));
+    var sh = ss.getSheetByName(x[1]) || ss.insertSheet(x[1]);
+    sh.clearContents();
+    if (!liste.length) { sh.getRange(1, 1).setValue('keine Einträge (' + fbiDatum_(new Date()) + ')'); return; }
+    var spalten = [];
+    liste.forEach(function (o) { Object.keys(o || {}).forEach(function (k) { if (spalten.indexOf(k) < 0) spalten.push(k); }); });
+    var zeilen = liste.map(function (o) { return spalten.map(function (k) { var v = o[k]; return v !== null && typeof v === 'object' ? JSON.stringify(v) : (v === undefined ? '' : v); }); });
+    sh.getRange(1, 1, 1, spalten.length).setValues([spalten]);
+    sh.getRange(2, 1, zeilen.length, spalten.length).setValues(zeilen);
+  });
+}
+
 function fbiKey_() { return String(PropertiesService.getScriptProperties().getProperty('HDP_INTERN_API_KEY') || '').trim(); }
 function fbiUrl_() { return String(PropertiesService.getScriptProperties().getProperty('HDP_INTERN_API_URL') || FBI_STANDARD_URL).trim().replace(/\/+$/, ''); }
 function fbiDatum_(d) { return Utilities.formatDate(d, 'Europe/Berlin', 'dd.MM.yyyy'); }
