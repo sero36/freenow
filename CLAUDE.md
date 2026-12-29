@@ -19,3 +19,4 @@
 6. **Firmendaten strikt trennen** (Bankverbindung, IBAN, Steuernummer, E-Mail, Anschrift, GF):
    immer aus der gewählten Firma nehmen (Firmendatensatz bzw. `fiDefaults` in der App),
    nie aus alten Formularen oder einer anderen Firma. Kontodaten nie ins Repository schreiben.
+8. **Fahrer-/Namensauswahl immer als Suchleiste mit Vorschlägen** (Namen eintippen, Vorschlagsliste antippen) – nie als Dropdown. Dafür `NamenVorschlag` (Umlaute/ß egal) benutzen. Mitarbeiter-, Formular- und Verwaltungs-Kacheln immer im gleichen Format (`.minitiles`/`.minitile`).
