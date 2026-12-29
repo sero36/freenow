@@ -15,3 +15,6 @@ console.log("böse",(await call("/auftrag/"+id+"/unterschrift",{method:"POST",bo
 console.log("abfragen",JSON.parse((await rpc("tools/call",{name:"auftrag_abfragen",arguments:{id}})).result.content[0].text).status);
 console.log("ungültige id",(await call("/auftrag/../x")).status,(await rpc("tools/call",{name:"auftrag_loeschen",arguments:{id:"abc"}})).result.isError);
 await rpc("tools/call",{name:"auftrag_loeschen",arguments:{id}}); console.log("gelöscht",(await call("/auftrag/"+id)).status);
+const av=JSON.parse((await rpc("tools/call",{name:"auftrag_anlegen",arguments:{pdf_base64:"AAAA",name:"L",art:"ansicht",ttl_stunden:24}})).result.content[0].text);
+console.log("ansicht",av.id.length,Math.round((av.laeuft_ab-Date.now())/36e5)+" h","seite",(await call("/lohn/"+av.id)).status,"unterschreiben",(await call("/auftrag/"+av.id+"/unterschrift",{method:"POST",body:JSON.stringify({unterschrift:png})})).status);
+
